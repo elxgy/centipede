@@ -72,11 +72,3 @@ venv/
 build/
 dist/
 out/
-
-# Original test files
-test.go
-api_test.go
-CONTRIBUTING.md
-docs/
-STATUS.md
-PROJECT.md

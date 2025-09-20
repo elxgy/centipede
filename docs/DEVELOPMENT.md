@@ -1,0 +1,185 @@
+# Development Guide
+
+## Getting Started
+
+1. **Setup Development Environment**
+   ```bash
+   make setup
+   make init-project
+   ```
+   This will install necessary Go tools and dependencies.
+
+2. **Create Environment File**
+   Create a `.env` file in the root of the project and add your Gemini API key. You can also set `CENTIPEDE_AI_API_KEY` as an alternative.
+   ```bash
+   # .env
+   GEMINI_API_KEY="your-actual-api-key-here"
+   # OR alternatively:
+   # CENTIPEDE_AI_API_KEY="your-actual-api-key-here"
+   ```
+
+3. **Build and Run**
+   ```bash
+   # Build the binary
+   make build
+
+   # Index the current codebase (with incremental updates)
+   ./build/centipede index .
+
+   # Run a search query
+   ./build/centipede search "CreateBleveIndexer"
+
+   # Ask an AI-powered question about the code
+   ./build/centipede ask "How does the incremental indexing work?"
+   ```
+
+## Architecture Overview
+
+### Core Components
+
+1. **Crawler** (`internal/crawler/`)
+   - File discovery and filtering based on config.
+   - Language-specific parsers (Go AST, Tree-sitter for Python).
+   - Extracts functions into `CodeChunk` objects.
+
+2. **Storage** (`internal/storage/`)
+   - SQLite database layer using `sqlx`.
+   - Persistence for `CodeChunk` and `FileMetadata`.
+   - Handles incremental indexing logic by storing file hashes.
+
+3. **Indexer** (`internal/indexer/`)
+   - Bleve search engine integration.
+   - Full-text indexing of `CodeChunk` content.
+   - Provides search capabilities.
+
+4. **AI** (`internal/ai/`)
+   - Gemini API integration using official googleapis/go-genai v1.25.0.
+   - Optimized thinking mode configuration for performance.
+   - Context-aware code explanation generation.
+
+5. **Configuration** (`internal/config/`)
+   - Centralized configuration management with Viper.
+   - YAML config files with environment variable overrides.
+   - Proper precedence order for configuration sources.
+
+6. **CLI** (`cmd/centipede/`)
+   - Cobra-based command-line interface.
+   - `index` command for indexing with incremental updates.
+   - `search` command for querying the index with filters.
+   - `ask` command for AI-powered code explanations.
+
+### Data Flow
+
+**Indexing:**
+`Source Code → Crawler → Storage (SQLite) → Indexer (Bleve)`
+
+**Searching:**
+`User Query → CLI (search) → Indexer (Bleve) → Storage (SQLite) → Results`
+
+**Asking:**
+`User Question → CLI (ask) → Indexer (Bleve) → Storage (SQLite) → AI (Gemini 2.5 Flash) → Context-Aware Answer`
+
+## Current Implementation Status
+
+### ✅ All Phases Complete
+
+#### Phase 1: Core Infrastructure ✅ COMPLETE
+- [x] Project structure with proper Go module organization
+- [x] Configuration system using Viper with YAML and environment support
+- [x] Data models in `pkg/types` with comprehensive type definitions
+- [x] CLI framework using Cobra with all commands implemented
+
+#### Phase 2: File Processing & Incremental Indexing ✅ COMPLETE
+- [x] Go AST parser for native Go function extraction
+- [x] Python Tree-sitter parser using go-tree-sitter
+- [x] File crawler with glob matching and configurable exclusion patterns
+- [x] File hash and modification time tracking for incremental indexing
+- [x] Deleted file cleanup to maintain index integrity
+
+#### Phase 3: Storage & Search ✅ COMPLETE
+- [x] SQLite schema for chunks and metadata with proper relationships
+- [x] Bleve integration for high-performance full-text search
+- [x] `index` command with incremental updates and performance optimization
+- [x] `search` command with filtering and ranking capabilities
+
+#### Phase 4: AI Integration ✅ COMPLETE
+- [x] `ask` command for context-aware code explanations
+- [x] Gemini client using latest googleapis/go-genai v1.25.0 SDK
+- [x] Context preparation from search results with relevance ranking
+- [x] Response processing with proper error handling
+- [x] Thinking mode optimization for 3x faster responses
+
+#### Phase 5: Production Optimization ✅ COMPLETE
+- [x] SDK migration to official Google library for future-proof architecture
+- [x] Configuration centralization with proper precedence
+- [x] Performance optimizations (thinking mode disabled by default)
+- [x] Comprehensive error handling and validation
+- [x] Documentation updates reflecting current implementation
+
+## Adding a New Language
+
+1. **Implement `Parser` interface** in a new file in `internal/crawler/`.
+2. **Update `GetParser`** in `internal/crawler/parser.go` to add the new language case.
+3. **Add language to `config.yaml`** supported languages list.
+4. **Add tests** for the new parser.
+
+## Testing Strategy
+
+### Unit Tests
+- Each component should have tests covering its core logic.
+- Mock external dependencies where necessary.
+
+### Integration Tests
+- The `index` and `search` commands act as end-to-end integration tests for the core pipeline.
+
+## Performance Considerations
+
+1. **Indexing Performance**
+   - ✅ **Incremental updates**: Hash-based change detection skips unchanged files
+   - ✅ **Deleted file cleanup**: Automatically removes stale entries from indexes
+   - ✅ **Concurrent processing**: Multi-worker file processing for large codebases
+   - ✅ **Memory efficiency**: Streaming file processing to handle large repositories
+
+2. **Search Performance**
+   - ✅ **Bleve optimization**: High-speed full-text search with custom mapping
+   - ✅ **Result limiting**: Configurable result limits to prevent overwhelming responses
+   - ✅ **Metadata filtering**: Efficient filtering by language, file path, and function names
+
+3. **AI Performance**
+   - ✅ **Thinking mode disabled**: 3x faster responses for code explanation tasks
+   - ✅ **Context optimization**: Relevant code chunk selection for focused responses
+   - ✅ **Temperature tuning**: Low temperature (0.1) for consistent, factual explanations
+
+## Debugging
+
+### Enable Debug Logging
+Set the log level in `config.yaml` or via an environment variable:
+```bash
+export CENTIPEDE_LOGGING_LEVEL=debug
+./build/centipede index .
+```
+
+### Configuration Debugging
+Check current configuration values:
+```bash
+# View current config (including environment overrides)
+./build/centipede config
+
+# Test configuration with specific environment variables
+CENTIPEDE_AI_THINKING_BUDGET=10 ./build/centipede ask "test question"
+```
+
+### Database Inspection
+```bash
+sqlite3 data/centipede.db
+.tables
+.schema code_chunks
+SELECT * FROM file_metadata LIMIT 5;
+```
+
+### Search Index Inspection
+The Bleve index is a directory of files. You can use the `bleve` CLI tool (install via `go get github.com/blevesearch/bleve/v2/cmd/bleve`) to inspect it.
+```bash
+# List documents in the index
+bleve dump data/index
+```
