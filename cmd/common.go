@@ -36,6 +36,8 @@ func InitializeServices() (*AppServices, error) {
 		logrus.SetLevel(level)
 	}
 
+	logrus.SetFormatter(&logrus.TextFormatter{FullTimestamp: true})
+
 	store, err := storage.CreateSQLiteStore(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize storage: %w", err)

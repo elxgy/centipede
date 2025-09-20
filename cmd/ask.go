@@ -35,13 +35,16 @@ var askCmd = &cobra.Command{
 		}
 
 		if services.Config.Search.IncludeCalledFunctions {
+			var err error
 			contextChunks, err = enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Search)
 			if err != nil {
 				logrus.Warnf("Failed to enhance context with called functions: %v", err)
 			}
 		}
 
-		logrus.Infof("Found %d relevant code chunks.", len(contextChunks))
+		if len(contextChunks) > 0 {
+			logrus.Infof("Found %d relevant code chunks.", len(contextChunks))
+		}
 
 		prompt := buildPrompt(question, contextChunks)
 		ctx := context.Background()
@@ -196,7 +199,6 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 
 	var contextChunks []*types.CodeChunk
 	if len(allIds) > 0 {
-		logrus.Infof("Found %d relevant code chunks.", len(allIds))
 		contextChunks, err = store.GetChunksByIDs(allIds)
 		if err != nil {
 			return nil, fmt.Errorf("failed to retrieve chunks from storage: %w", err)
@@ -318,9 +320,6 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 	if len(enhancedChunks) > searchCfg.MaxTotalContextChunks {
 		enhancedChunks = enhancedChunks[:searchCfg.MaxTotalContextChunks]
 	}
-
-	logrus.Infof("Enhanced context: %d primary + %d called functions = %d total chunks",
-		len(primaryChunks), len(filteredCalledChunks), len(enhancedChunks))
 
 	return enhancedChunks, nil
 }
