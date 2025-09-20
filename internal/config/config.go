@@ -38,6 +38,31 @@ type SearchConfig struct {
 	MaxResults          int     `mapstructure:"max_results"`
 	SimilarityThreshold float64 `mapstructure:"similarity_threshold"`
 	ContextWindow       int     `mapstructure:"context_window"`
+	// AI Context Search Configuration
+	MaxContextChunks   int     `mapstructure:"max_context_chunks"`
+	FullQueryLimit     int     `mapstructure:"full_query_limit"`
+	FullQueryThreshold float64 `mapstructure:"full_query_threshold"`
+	KeywordLimit       int     `mapstructure:"keyword_limit"`
+	KeywordThreshold   float64 `mapstructure:"keyword_threshold"`
+	KeywordMinLength   int     `mapstructure:"keyword_min_length"`
+	MaxKeywords        int     `mapstructure:"max_keywords"`
+	FallbackLimit      int     `mapstructure:"fallback_limit"`
+	FallbackThreshold  float64 `mapstructure:"fallback_threshold"`
+	// Intelligent Search Configuration
+	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
+	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
+	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
+	PhraseBaseScore       float64 `mapstructure:"phrase_base_score"`
+	TermBaseScore         float64 `mapstructure:"term_base_score"`
+	PartialBaseScore      float64 `mapstructure:"partial_base_score"`
+	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
+	ExactWordBoost        float64 `mapstructure:"exact_word_boost"`
+	FrequencyBoost        float64 `mapstructure:"frequency_boost"`
+	ExistingResultBoost   float64 `mapstructure:"existing_result_boost"`
+	TermMinLength         int     `mapstructure:"term_min_length"`
+	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
+	MaxFinalResults       int     `mapstructure:"max_final_results"`
+	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
@@ -121,6 +146,29 @@ func setDefaults() {
 	viper.SetDefault("search.max_results", DefaultSearchBatchSize)
 	viper.SetDefault("search.similarity_threshold", DefaultSimilarityThreshold)
 	viper.SetDefault("search.context_window", DefaultContextWindow)
+	viper.SetDefault("search.max_context_chunks", DefaultMaxContextChunks)
+	viper.SetDefault("search.full_query_limit", DefaultFullQueryLimit)
+	viper.SetDefault("search.full_query_threshold", DefaultFullQueryThreshold)
+	viper.SetDefault("search.keyword_limit", DefaultKeywordLimit)
+	viper.SetDefault("search.keyword_threshold", DefaultKeywordThreshold)
+	viper.SetDefault("search.keyword_min_length", DefaultKeywordMinLength)
+	viper.SetDefault("search.max_keywords", DefaultMaxKeywords)
+	viper.SetDefault("search.fallback_limit", DefaultFallbackLimit)
+	viper.SetDefault("search.fallback_threshold", DefaultFallbackThreshold)
+	viper.SetDefault("search.phrase_search_threshold", DefaultPhraseSearchThreshold)
+	viper.SetDefault("search.term_search_threshold", DefaultTermSearchThreshold)
+	viper.SetDefault("search.fuzzy_search_threshold", DefaultFuzzySearchThreshold)
+	viper.SetDefault("search.phrase_base_score", DefaultPhraseBaseScore)
+	viper.SetDefault("search.term_base_score", DefaultTermBaseScore)
+	viper.SetDefault("search.partial_base_score", DefaultPartialBaseScore)
+	viper.SetDefault("search.function_name_boost", DefaultFunctionNameBoost)
+	viper.SetDefault("search.exact_word_boost", DefaultExactWordBoost)
+	viper.SetDefault("search.frequency_boost", DefaultFrequencyBoost)
+	viper.SetDefault("search.existing_result_boost", DefaultExistingResultBoost)
+	viper.SetDefault("search.term_min_length", DefaultTermMinLength)
+	viper.SetDefault("search.min_results_for_fuzzy", DefaultMinResultsForFuzzy)
+	viper.SetDefault("search.max_final_results", DefaultMaxFinalResults)
+	viper.SetDefault("search.min_score_threshold", DefaultMinScoreThreshold)
 
 	viper.SetDefault("ai.model", DefaultModel)
 	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)

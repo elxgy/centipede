@@ -25,9 +25,33 @@ indexing:
   workers: 4
 
 search:
-  max_results: 50
-  similarity_threshold: 0.7
+  max_results: 15
+  similarity_threshold: 0.8
   context_window: 10
+  max_context_chunks: 4        # Maximum chunks to send to AI
+  full_query_limit: 8          # Max results from full question search
+  full_query_threshold: 0.2    # Minimum score for full question results
+  keyword_limit: 3             # Max results from keyword search
+  keyword_threshold: 0.15      # Minimum score for keyword results
+  keyword_min_length: 4        # Minimum keyword length to search
+  max_keywords: 4              # Maximum keywords to extract
+  fallback_limit: 2            # Max results from fallback search
+  fallback_threshold: 0.1      # Minimum score for fallback results
+  # Intelligent Search Configuration
+  phrase_search_threshold: 0.3  # Threshold for exact phrase matches
+  term_search_threshold: 0.15   # Threshold for individual term matches
+  fuzzy_search_threshold: 0.05  # Threshold for fuzzy/partial matches
+  phrase_base_score: 0.8        # Base score for phrase matches
+  term_base_score: 0.4          # Base score for term matches
+  partial_base_score: 0.2       # Base score for partial matches
+  function_name_boost: 0.2      # Score boost for function name matches
+  exact_word_boost: 0.2         # Score boost for exact word matches
+  frequency_boost: 0.1          # Score boost per additional occurrence
+  existing_result_boost: 0.1    # Score boost for terms in existing results
+  term_min_length: 3            # Minimum length for search terms
+  min_results_for_fuzzy: 5      # Minimum results before enabling fuzzy search
+  max_final_results: 3       # Maximum final results to return
+  min_score_threshold: 0.2      # Minimum score to include in results
 
 ai:
   model: "gemini-2.5-flash"

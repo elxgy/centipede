@@ -44,7 +44,7 @@ var askCmd = &cobra.Command{
 		}
 		defer idx.Close()
 
-		contextChunks, err := findRelevantContext(idx, store, question)
+		contextChunks, err := findRelevantContext(idx, store, question, cfg.Search)
 		if err != nil {
 			return fmt.Errorf("failed to find relevant context: %w", err)
 		}
@@ -94,13 +94,11 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 	return sb.String()
 }
 
-// findRelevantContext uses multiple search strategies to find relevant code chunks
-func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string) ([]*types.CodeChunk, error) {
+func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
 	var allIds []string
 	seenIds := make(map[string]bool)
 
-	// Strategy 1: Search the full question
-	ids, err := idx.Search(question)
+	ids, err := idx.SearchWithLimit(question, searchCfg.FullQueryLimit, searchCfg.FullQueryThreshold)
 	if err != nil {
 		return nil, fmt.Errorf("failed to perform full question search: %w", err)
 	}
@@ -111,47 +109,54 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 		}
 	}
 
-	// Strategy 2: Extract and search individual meaningful words (nouns, verbs, technical terms)
-	words := extractKeywords(question)
+	maxFromKeywords := searchCfg.KeywordLimit
+	if len(allIds) >= 4 {
+		maxFromKeywords = 1 
+	}
+
+	words := extractKeywords(question, searchCfg.KeywordMinLength, searchCfg.MaxKeywords)
+	keywordResults := 0
 	for _, word := range words {
-		if len(word) < 3 { // Skip very short words
+		if keywordResults >= maxFromKeywords {
 			continue
 		}
-		ids, err := idx.Search(word)
+		ids, err := idx.SearchWithLimit(word, searchCfg.KeywordLimit, searchCfg.KeywordThreshold)
 		if err != nil {
 			logrus.Debugf("Search failed for keyword '%s': %v", word, err)
 			continue
 		}
+		addedFromThisWord := 0
 		for _, id := range ids {
-			if !seenIds[id] {
+			if !seenIds[id] && addedFromThisWord < 1 {
 				allIds = append(allIds, id)
 				seenIds[id] = true
+				keywordResults++
+				addedFromThisWord++
 			}
 		}
 	}
 
-	// Strategy 3: Search common programming patterns if no results found
-	if len(allIds) == 0 {
-		commonPatterns := []string{"main", "init", "new", "create", "start", "run", "execute", "begin"}
+	if len(allIds) < 2 {
+		commonPatterns := []string{"main", "init", "new", "create", "start", "run"}
 		for _, pattern := range commonPatterns {
-			ids, err := idx.Search(pattern)
+			ids, err := idx.SearchWithLimit(pattern, searchCfg.FallbackLimit, searchCfg.FallbackThreshold)
 			if err != nil {
 				continue
 			}
+			addedFromPattern := 0
 			for _, id := range ids {
-				if !seenIds[id] {
-					allIds = append(allIds, id)
+				if !seenIds[id] && addedFromPattern < 1 { 
 					seenIds[id] = true
+					addedFromPattern++
 				}
 			}
-			if len(allIds) > 0 {
-				break // Stop after first pattern that yields results
+			if len(allIds) >= 3 { 
+				break
 			}
 		}
 	}
 
-	// Limit results to avoid overwhelming the AI
-	maxResults := 10
+	maxResults := searchCfg.MaxContextChunks
 	if len(allIds) > maxResults {
 		allIds = allIds[:maxResults]
 	}
@@ -170,12 +175,10 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 	return contextChunks, nil
 }
 
-// extractKeywords extracts meaningful words from the question
-func extractKeywords(question string) []string {
-	// Convert to lowercase and split by common delimiters
+func extractKeywords(question string, minLength int, maxKeywords int) []string {
+
 	question = strings.ToLower(question)
 
-	// Remove common question words and stop words
 	stopWords := map[string]bool{
 		"what": true, "is": true, "the": true, "of": true, "how": true, "does": true,
 		"do": true, "can": true, "will": true, "where": true, "when": true, "why": true,
@@ -184,9 +187,9 @@ func extractKeywords(question string) []string {
 		"at": true, "to": true, "for": true, "with": true, "by": true, "from": true,
 		"up": true, "about": true, "into": true, "through": true, "during": true,
 		"before": true, "after": true, "above": true, "below": true, "between": true,
+		"work": true, "works": true, "code": true, "function": true, "method": true,
 	}
 
-	// Split by whitespace and punctuation
 	words := strings.FieldsFunc(question, func(c rune) bool {
 		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
 	})
@@ -194,9 +197,13 @@ func extractKeywords(question string) []string {
 	var keywords []string
 	for _, word := range words {
 		word = strings.TrimSpace(word)
-		if len(word) > 2 && !stopWords[word] {
+		if len(word) > minLength && !stopWords[word] {
 			keywords = append(keywords, word)
 		}
+	}
+
+	if len(keywords) > maxKeywords {
+		keywords = keywords[:maxKeywords]
 	}
 
 	return keywords

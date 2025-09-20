@@ -8,7 +8,8 @@ import (
 )
 
 type BleveIndexer struct {
-	index bleve.Index
+	index  bleve.Index
+	config *config.Config
 }
 
 // CreateBleveIndexer creates or opens a Bleve index, creating a new one if needed.
@@ -22,7 +23,7 @@ func CreateBleveIndexer(cfg *config.Config) (*BleveIndexer, error) {
 			return nil, err
 		}
 	}
-	return &BleveIndexer{index: index}, nil
+	return &BleveIndexer{index: index, config: cfg}, nil
 }
 
 func buildMapping() mapping.IndexMapping {
@@ -62,11 +63,12 @@ func (b *BleveIndexer) IndexChunks(chunks []*types.CodeChunk) error {
 	return b.index.Batch(batch)
 }
 
-func (b *BleveIndexer) Search(query string) ([]string, error) {
+func (b *BleveIndexer) SearchWithLimit(query string, limit int, minScore float64) ([]string, error) {
 	queryStringQuery := bleve.NewQueryStringQuery(query)
 
 	searchRequest := bleve.NewSearchRequest(queryStringQuery)
-	searchRequest.Size = 50
+	searchRequest.Size = limit
+	searchRequest.IncludeLocations = false
 
 	searchResult, err := b.index.Search(searchRequest)
 	if err != nil {
@@ -74,8 +76,11 @@ func (b *BleveIndexer) Search(query string) ([]string, error) {
 	}
 
 	var ids []string
+
 	for _, hit := range searchResult.Hits {
-		ids = append(ids, hit.ID)
+		if hit.Score >= minScore {
+			ids = append(ids, hit.ID)
+		}
 	}
 
 	return ids, nil
