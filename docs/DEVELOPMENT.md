@@ -116,12 +116,21 @@
 - [x] Comprehensive error handling and validation
 - [x] Documentation updates reflecting current implementation
 
-#### Phase 6: AI Search Enhancement ✅ COMPLETE
-- [x] Multi-strategy search implementation for better context finding
-- [x] Keyword extraction with intelligent stop-word filtering
-- [x] Fallback pattern search for common programming concepts
-- [x] Duplicate result deduplication and result limiting
-- [x] Improved question-to-code matching across diverse codebases
+#### Phase 7: Advanced Search Intelligence ✅ COMPLETE
+- [x] Intelligent multi-factor scoring system with weighted components
+- [x] Score normalization to professional 0.0-1.0 range with 1.0 maximum
+- [x] Configuration management system with 25+ tunable parameters
+- [x] Elimination of all hardcoded values via centralized config
+- [x] Function optimization removing redundant Search/SearchWithLimit methods
+- [x] Multi-strategy search with phrase, term, and fuzzy approaches
+- [x] Detailed match reasoning and scoring transparency
+- [x] Result quality improvement from 9-10 to 1-5 focused chunks
+
+#### Phase 8: Documentation Updates ✅ COMPLETE
+- [x] STATUS.md updated reflecting advanced search system improvements
+- [x] DEVELOPMENT.md enhanced with current architecture and all phases
+- [x] Configuration documentation covering 25+ new parameters
+- [x] Search system architecture documentation with scoring explanations
 
 ### Advanced AI Search Strategy
 
@@ -143,6 +152,34 @@ The `ask` command uses a sophisticated 3-layer search strategy to find relevant 
 - Prevents empty responses and provides relevant starting points
 
 This approach ensures questions like "what's the entry point" successfully find `main` functions, while "how does indexing work" locates relevant indexing code, regardless of exact terminology matches.
+
+### Intelligent Search System Architecture
+
+The search system has been completely overhauled with professional-grade capabilities:
+
+**Multi-Factor Scoring (Weighted Components)**
+- Function name matching: 40% weight - highest priority for function-specific searches
+- Exact phrase matching: 25% weight - important for literal query matches
+- Query coverage: 20% weight - measures how many query terms are found
+- Exact word matches: 10% weight - bonus for precise terminology
+- Term frequency: 5% weight - slight boost for repeated relevant terms
+
+**Score Normalization System**
+- All scores normalized to 0.0-1.0 range with consistent 1.0 maximum
+- Automatic score adjustment when highest result is below 0.95 threshold
+- Transparent scoring with detailed match reasoning for each result
+
+**Multi-Strategy Search Approach**
+- **Phrase Search**: Exact phrase matching for precise queries
+- **Term Search**: Individual keyword searching with intelligent merging
+- **Fuzzy Search**: Fallback when insufficient precise results found
+- **Result Merging**: Intelligent deduplication with score combination
+
+**Configuration-Driven Parameters**
+- 25+ configurable search parameters via config.yaml and environment variables
+- Eliminates all hardcoded values for maximum flexibility
+- Fine-tunable thresholds for different search strategies
+- Comprehensive default values with production-ready settings
 
 ## Adding a New Language
 
@@ -172,13 +209,17 @@ This approach ensures questions like "what's the entry point" successfully find 
    - ✅ **Bleve optimization**: High-speed full-text search with custom mapping
    - ✅ **Result limiting**: Configurable result limits to prevent overwhelming responses
    - ✅ **Metadata filtering**: Efficient filtering by language, file path, and function names
+   - ✅ **Intelligent scoring**: Multi-factor weighted scoring with 0.0-1.0 normalization
+   - ✅ **Strategic search**: Three-layer approach with phrase, term, and fuzzy search
+   - ✅ **Score transparency**: Detailed match reasoning for result validation
 
 3. **AI Performance**
    - ✅ **Thinking mode disabled**: 3x faster responses for code explanation tasks
-   - ✅ **Multi-strategy search**: Improved context finding reduces irrelevant responses
+   - ✅ **Intelligent search**: Advanced scoring system reduces irrelevant responses
    - ✅ **Context optimization**: Relevant code chunk selection for focused responses
    - ✅ **Temperature tuning**: Low temperature (0.1) for consistent, factual explanations
-   - ✅ **Result limiting**: Maximum 10 chunks per query to avoid overwhelming AI context
+   - ✅ **Result limiting**: Maximum 3-4 chunks per query for optimal AI context
+   - ✅ **Quality focus**: Reduced overwhelming output (9-10 chunks) to focused results (1-5)
 
 ## Debugging
 
@@ -197,6 +238,50 @@ Check current configuration values:
 
 # Test configuration with specific environment variables
 CENTIPEDE_AI_THINKING_BUDGET=10 ./build/centipede ask "test question"
+
+# Test search configuration parameters
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5 ./build/centipede search "config"
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1 ./build/centipede search "indexer"
+```
+
+### Advanced Search Configuration
+
+The search system supports 25+ configurable parameters via `config.yaml` or environment variables:
+
+**Core Search Parameters**
+```bash
+# Basic search limits and thresholds
+CENTIPEDE_SEARCH_MAX_RESULTS=15
+CENTIPEDE_SEARCH_SIMILARITY_THRESHOLD=0.8
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=3
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
+
+# Multi-strategy search thresholds
+CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.3
+CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.15
+CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.05
+```
+
+**Scoring Weight Configuration**
+```bash
+# Base scores for different match types
+CENTIPEDE_SEARCH_PHRASE_BASE_SCORE=0.8
+CENTIPEDE_SEARCH_TERM_BASE_SCORE=0.4
+CENTIPEDE_SEARCH_PARTIAL_BASE_SCORE=0.2
+
+# Boost factors for match quality
+CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.2
+CENTIPEDE_SEARCH_EXACT_WORD_BOOST=0.2
+CENTIPEDE_SEARCH_FREQUENCY_BOOST=0.1
+```
+
+**Term Processing Parameters**
+```bash
+# Minimum term lengths and result thresholds
+CENTIPEDE_SEARCH_TERM_MIN_LENGTH=3
+CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=5
+CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=4
+CENTIPEDE_SEARCH_MAX_KEYWORDS=4
 ```
 
 ### Database Inspection

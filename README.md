@@ -4,12 +4,13 @@ Centipede is a Go-based intelligent code indexing and search tool that leverages
 
 ## Features
 
-- **Intelligent Code Search**: Full-text search through your codebase using Bleve search engine
+- **Advanced Intelligent Search**: Multi-strategy search with professional-grade scoring (0.0-1.0 normalization)
+- **Configurable Search Engine**: 25+ tunable parameters for optimal relevance and performance
 - **AI-Powered Explanations**: Get contextual explanations using Gemini 2.5 Flash with optimized performance
 - **Function-Level Indexing**: Parse and index code at the function level for precise results
 - **Incremental Updates**: Only reindex changed files for efficiency, with automatic cleanup of deleted files
 - **Multi-Language Support**: Currently supports Go (native AST) and Python (Tree-sitter)
-- **Fast Search**: Built on Bleve search engine for sub-second results
+- **Fast Search**: Built on Bleve search engine for sub-second results with intelligent scoring
 - **Context-Aware**: Provides relevant code context for better AI responses
 - **Flexible Configuration**: Multiple configuration sources with clear precedence hierarchy
 
@@ -95,10 +96,15 @@ The **only required configuration** is your Gemini API key, which must be set in
 # Required: Your Gemini API key
 GEMINI_API_KEY=your_actual_api_key_here
 
+```bash
 # Optional: Override any config setting with CENTIPEDE_ prefix
 CENTIPEDE_AI_THINKING_BUDGET=0
 CENTIPEDE_LOGGING_LEVEL=debug
 CENTIPEDE_INDEXING_WORKERS=8
+# Advanced search configuration (see docs/SEARCH.md for full list)
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
+```
 ```
 
 ### Configuration File (config.yaml)
@@ -126,9 +132,17 @@ indexing:
 
 # Search settings
 search:
-  max_results: 50
-  similarity_threshold: 0.7
+  max_results: 15
+  similarity_threshold: 0.8
   context_window: 10
+  # Advanced Search Intelligence (see docs/SEARCH.md for details)
+  max_final_results: 3           # Maximum final results to return
+  min_score_threshold: 0.2       # Minimum score to include results
+  phrase_search_threshold: 0.3   # Threshold for exact phrase matches
+  term_search_threshold: 0.15    # Threshold for individual term matches
+  fuzzy_search_threshold: 0.05   # Threshold for fuzzy/partial matches
+  term_min_length: 3             # Minimum length for search terms
+  min_results_for_fuzzy: 5       # Minimum results before enabling fuzzy search
 
 # AI settings (no API key here!)
 ai:
@@ -173,15 +187,42 @@ Additional languages can be added by implementing the parser interface in `inter
 1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers
 2. **Storage**: Code chunks are stored in SQLite with metadata and indexed using Bleve for fast search
 3. **Incremental Updates**: Only changed files are reprocessed, with automatic cleanup of deleted files
-4. **Search**: Full-text search provides relevant code chunks for your queries
+4. **Intelligent Search**: Multi-strategy search with weighted scoring provides relevant code chunks for queries
 5. **AI Context**: Search results are used to provide context to Gemini 2.5 Flash for accurate explanations
+
+The search system uses sophisticated algorithms to ensure high-quality results. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
 
 ## Performance Optimizations
 
+- **Advanced Search Intelligence**: Multi-factor weighted scoring with configurable parameters for optimal relevance
 - **Thinking Mode Disabled**: By default, Gemini's thinking mode is disabled (`thinking_budget: 0`) for 3x faster responses
+- **Focused Results**: Returns 1-5 highly relevant results instead of overwhelming output (9-10+ results)
 - **Incremental Indexing**: File hash tracking ensures only changed files are reprocessed
 - **Concurrent Processing**: Multi-worker architecture for faster indexing of large codebases
 - **Memory Efficient**: Streaming file processing handles large repositories without excessive memory usage
+
+## Advanced Search Configuration
+
+Centipede features a sophisticated search system with 25+ configurable parameters. For detailed information about customizing search behavior, scoring weights, and performance tuning, see [docs/SEARCH.md](docs/SEARCH.md).
+
+Key search capabilities:
+- **Multi-Strategy Search**: Phrase search, term search, and fuzzy search with intelligent merging
+- **Weighted Scoring**: Function name matching (40%), phrase matching (25%), query coverage (20%), exact words (10%), term frequency (5%)
+- **Score Normalization**: All results normalized to 0.0-1.0 range with transparent reasoning
+- **Configurable Thresholds**: Fine-tune search sensitivity and result quality via environment variables or YAML
+
+Quick search configuration examples:
+```bash
+# Increase result limit for broader searches
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=10
+
+# Lower threshold for more results
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
+
+# Adjust search strategy thresholds
+export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2
+export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.1
+```
 
 ## Troubleshooting
 
@@ -248,6 +289,10 @@ centipede/
 │   ├── indexer/            # Bleve search engine integration
 │   └── storage/            # SQLite database layer
 ├── pkg/types/              # Public type definitions
+├── docs/                   # Documentation
+│   ├── DEVELOPMENT.md      # Development guide and architecture
+│   ├── STATUS.md           # Project status and accomplishments
+│   └── SEARCH.md           # Advanced search configuration guide
 ├── data/                   # Database and index files (created at runtime)
 ├── config.yaml             # Project configuration
 ├── .env.example            # Environment variable template
