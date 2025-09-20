@@ -41,28 +41,13 @@ var searchCmd = &cobra.Command{
 		query := args[0]
 		logrus.Infof("Searching for: '%s'", query)
 
-		cfg, err := config.Load()
+		services, err := InitializeServices()
 		if err != nil {
-			return fmt.Errorf("failed to load configuration: %w", err)
+			return err
 		}
+		defer services.Close()
 
-		if level, err := logrus.ParseLevel(cfg.Logging.Level); err == nil {
-			logrus.SetLevel(level)
-		}
-
-		store, err := storage.CreateSQLiteStore(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize storage: %w", err)
-		}
-		defer store.Close()
-
-		idx, err := indexer.CreateBleveIndexer(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize search indexer: %w", err)
-		}
-		defer idx.Close()
-
-		results, err := performIntelligentSearch(idx, store, query, cfg.Search)
+		results, err := performIntelligentSearch(services.Indexer, services.Store, query, services.Config.Search)
 		if err != nil {
 			return fmt.Errorf("failed to perform search: %w", err)
 		}

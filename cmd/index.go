@@ -4,15 +4,10 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/Cabritto-Corps/centipede/internal/config"
 	"github.com/Cabritto-Corps/centipede/internal/engine"
-	"github.com/Cabritto-Corps/centipede/internal/indexer"
-	"github.com/Cabritto-Corps/centipede/internal/storage"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
-
-var indexPath string
 
 var indexCmd = &cobra.Command{
 	Use:   "index [path]",
@@ -33,28 +28,13 @@ since the last run. If no path is provided, the current directory is used.`,
 			return fmt.Errorf("could not determine absolute path for: %s", rootPath)
 		}
 
-		cfg, err := config.Load()
+		services, err := InitializeServices()
 		if err != nil {
-			return fmt.Errorf("failed to load configuration: %w", err)
+			return err
 		}
+		defer services.Close()
 
-		if level, err := logrus.ParseLevel(cfg.Logging.Level); err == nil {
-			logrus.SetLevel(level)
-		}
-
-		store, err := storage.CreateSQLiteStore(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize storage: %w", err)
-		}
-		defer store.Close()
-
-		idx, err := indexer.CreateBleveIndexer(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize search indexer: %w", err)
-		}
-		defer idx.Close()
-
-		indexerEngine := engine.CreateIndexerEngine(cfg, store, idx)
+		indexerEngine := engine.CreateIndexerEngine(services.Config, services.Store, services.Indexer)
 
 		logrus.Infof("Starting incremental indexing for directory: %s", absPath)
 

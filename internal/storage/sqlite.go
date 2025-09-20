@@ -140,16 +140,13 @@ func (s *SQLiteStore) GetChunksByFunctionNames(funcNames []string) ([]*types.Cod
 		return nil, nil
 	}
 
-	// Build a more flexible query that searches for both exact matches and partial matches
 	var conditions []string
 	var args []interface{}
 
 	for _, funcName := range funcNames {
-		// Add exact match condition
 		conditions = append(conditions, "func_name = ?")
 		args = append(args, funcName)
 
-		// For qualified names like "store.GetChunksByIDs", also search for just "GetChunksByIDs"
 		if strings.Contains(funcName, ".") {
 			parts := strings.Split(funcName, ".")
 			if len(parts) == 2 {

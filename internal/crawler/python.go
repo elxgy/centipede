@@ -83,12 +83,10 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 	return chunks, nil
 }
 
-// extractPythonFunctionCalls extracts function calls from a Python function
 func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string {
 	var calls []string
 	seen := make(map[string]bool)
 
-	// Query for function calls within the function
 	callQuery, err := sitter.NewQuery([]byte(`
 		; Simple function calls
 		(call
@@ -150,46 +148,38 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 			}
 		}
 
-		// Handle different types of calls
 		if funcName != "" && moduleName != "" {
-			// Module function call (e.g., os.path.join)
 			qualifiedName := moduleName + "." + funcName
 			if !seen[qualifiedName] {
 				calls = append(calls, qualifiedName)
 				seen[qualifiedName] = true
 			}
-			// Also add simple function name
 			if !seen[funcName] {
 				calls = append(calls, funcName)
 				seen[funcName] = true
 			}
 		} else if objName != "" && methodName != "" {
-			// Method call (e.g., obj.method)
 			qualifiedName := objName + "." + methodName
 			if !seen[qualifiedName] {
 				calls = append(calls, qualifiedName)
 				seen[qualifiedName] = true
 			}
-			// Also add simple method name
 			if !seen[methodName] {
 				calls = append(calls, methodName)
 				seen[methodName] = true
 			}
 		} else if nestedObj != "" && methodName != "" {
-			// Chained method call - extract the nested object content
 			nestedContent := nestedObj
 			qualifiedName := nestedContent + "." + methodName
 			if !seen[qualifiedName] {
 				calls = append(calls, qualifiedName)
 				seen[qualifiedName] = true
 			}
-			// Also add simple method name
 			if !seen[methodName] {
 				calls = append(calls, methodName)
 				seen[methodName] = true
 			}
 		} else if funcName != "" {
-			// Simple function call
 			if !seen[funcName] {
 				calls = append(calls, funcName)
 				seen[funcName] = true

@@ -22,36 +22,30 @@ var askCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		question := args[0]
 
-		cfg, err := config.Load()
+		services, err := InitializeServices()
 		if err != nil {
-			return fmt.Errorf("failed to load configuration: %w", err)
+			return err
 		}
-
-		if level, err := logrus.ParseLevel(cfg.Logging.Level); err == nil {
-			logrus.SetLevel(level)
-		}
+		defer services.Close()
 
 		logrus.Info("Searching for relevant context...")
-		store, err := storage.CreateSQLiteStore(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize storage: %w", err)
-		}
-		defer store.Close()
-
-		idx, err := indexer.CreateBleveIndexer(cfg)
-		if err != nil {
-			return fmt.Errorf("failed to initialize search indexer: %w", err)
-		}
-		defer idx.Close()
-
-		contextChunks, err := findRelevantContext(idx, store, question, cfg.Search)
+		contextChunks, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Search)
 		if err != nil {
 			return fmt.Errorf("failed to find relevant context: %w", err)
 		}
 
+		if services.Config.Search.IncludeCalledFunctions {
+			contextChunks, err = enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Search)
+			if err != nil {
+				logrus.Warnf("Failed to enhance context with called functions: %v", err)
+			}
+		}
+
+		logrus.Infof("Found %d relevant code chunks.", len(contextChunks))
+
 		prompt := buildPrompt(question, contextChunks)
 		ctx := context.Background()
-		gemini, err := ai.CreateGeminiClient(ctx, cfg.AI)
+		gemini, err := ai.CreateGeminiClient(ctx, services.Config.AI)
 		if err != nil {
 			return fmt.Errorf("failed to create Gemini client: %w", err)
 		}
@@ -79,16 +73,12 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
 	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
 
-	// Separate primary context from called functions for better organization
 	var primaryChunks []*types.CodeChunk
 	var calledChunks []*types.CodeChunk
 
-	// For now, treat all chunks as primary since we don't have a way to distinguish
-	// In the future, this could be enhanced to track which chunks are primary vs called
 	primaryChunks = chunks
-	calledChunks = []*types.CodeChunk{} // Initialize empty slice
+	calledChunks = []*types.CodeChunk{}
 
-	// Primary context (most relevant)
 	if len(primaryChunks) > 0 {
 		sb.WriteString("## Primary Context (Most Relevant)\n")
 		sb.WriteString("---\n")
@@ -96,15 +86,13 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
 			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
 
-			// Show called functions if available
 			if len(chunk.FunctionsCalled) > 0 {
 				sb.WriteString(fmt.Sprintf("**Calls:** %s\n", strings.Join(chunk.FunctionsCalled, ", ")))
 			}
 
-			// Determine language for syntax highlighting
 			language := chunk.Language
 			if language == "" {
-				language = "go" // default fallback
+				language = "go"
 			}
 
 			sb.WriteString(fmt.Sprintf("```%s\n", language))
@@ -113,7 +101,6 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 		}
 	}
 
-	// Called functions context (supporting information)
 	if len(calledChunks) > 0 {
 		sb.WriteString("## Supporting Context (Called Functions)\n")
 		sb.WriteString("---\n")
@@ -215,12 +202,10 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 			return nil, fmt.Errorf("failed to retrieve chunks from storage: %w", err)
 		}
 
-		// If enabled, find and include called functions for richer context
 		if searchCfg.IncludeCalledFunctions {
 			contextChunks, err = enhanceContextWithCalledFunctions(store, contextChunks, searchCfg)
 			if err != nil {
 				logrus.Debugf("Failed to enhance context with called functions: %v", err)
-				// Continue with original context if enhancement fails
 			}
 		}
 	} else {
@@ -264,13 +249,11 @@ func extractKeywords(question string, minLength int, maxKeywords int) []string {
 	return keywords
 }
 
-// enhanceContextWithCalledFunctions adds the functions called by the primary context chunks
 func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
 	if len(primaryChunks) == 0 {
 		return primaryChunks, nil
 	}
 
-	// Collect all function names called by the primary chunks
 	var allCalledFunctions []string
 	seenFunctions := make(map[string]bool)
 
@@ -289,14 +272,12 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		return primaryChunks, nil
 	}
 
-	// Limit the number of called functions to search for
 	if len(allCalledFunctions) > searchCfg.MaxCalledFunctions {
 		allCalledFunctions = allCalledFunctions[:searchCfg.MaxCalledFunctions]
 	}
 
 	logrus.Debugf("Searching for %d called functions: %v", len(allCalledFunctions), allCalledFunctions)
 
-	// Find chunks for the called functions
 	calledChunks, err := store.GetChunksByFunctionNames(allCalledFunctions)
 	if err != nil {
 		logrus.Warnf("Failed to retrieve called function chunks: %v", err)
@@ -305,7 +286,6 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 
 	logrus.Debugf("Retrieved %d chunks for called functions", len(calledChunks))
 
-	// Filter out any chunks that are the same as primary chunks
 	var filteredCalledChunks []*types.CodeChunk
 	primaryChunkIds := make(map[string]bool)
 	for _, chunk := range primaryChunks {
@@ -318,11 +298,9 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		}
 	}
 
-	// Combine primary chunks with called function chunks
 	enhancedChunks := make([]*types.CodeChunk, 0, len(primaryChunks)+len(filteredCalledChunks))
 	seenChunkIds := make(map[string]bool)
 
-	// Add primary chunks first (higher priority)
 	for _, chunk := range primaryChunks {
 		if !seenChunkIds[chunk.ID] {
 			enhancedChunks = append(enhancedChunks, chunk)
@@ -330,7 +308,6 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		}
 	}
 
-	// Add called function chunks (lower priority)
 	for _, chunk := range filteredCalledChunks {
 		if !seenChunkIds[chunk.ID] {
 			enhancedChunks = append(enhancedChunks, chunk)
@@ -338,7 +315,6 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		}
 	}
 
-	// Limit total context chunks
 	if len(enhancedChunks) > searchCfg.MaxTotalContextChunks {
 		enhancedChunks = enhancedChunks[:searchCfg.MaxTotalContextChunks]
 	}
