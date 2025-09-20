@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/Cabritto-Corps/centipede/internal/config"
 	"github.com/Cabritto-Corps/centipede/pkg/types"
@@ -127,6 +128,46 @@ func (s *SQLiteStore) GetChunksByIDs(ids []string) ([]*types.CodeChunk, error) {
 
 	var chunks []*types.CodeChunk
 	err = s.db.Select(&chunks, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	return chunks, nil
+}
+
+func (s *SQLiteStore) GetChunksByFunctionNames(funcNames []string) ([]*types.CodeChunk, error) {
+	if len(funcNames) == 0 {
+		return nil, nil
+	}
+
+	// Build a more flexible query that searches for both exact matches and partial matches
+	var conditions []string
+	var args []interface{}
+
+	for _, funcName := range funcNames {
+		// Add exact match condition
+		conditions = append(conditions, "func_name = ?")
+		args = append(args, funcName)
+
+		// For qualified names like "store.GetChunksByIDs", also search for just "GetChunksByIDs"
+		if strings.Contains(funcName, ".") {
+			parts := strings.Split(funcName, ".")
+			if len(parts) == 2 {
+				simpleName := parts[1]
+				conditions = append(conditions, "func_name = ?")
+				args = append(args, simpleName)
+			}
+		}
+	}
+
+	if len(conditions) == 0 {
+		return nil, nil
+	}
+
+	query := fmt.Sprintf("SELECT * FROM code_chunks WHERE %s", strings.Join(conditions, " OR "))
+
+	var chunks []*types.CodeChunk
+	err := s.db.Select(&chunks, query, args...)
 	if err != nil {
 		return nil, err
 	}

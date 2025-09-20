@@ -63,6 +63,11 @@ type SearchConfig struct {
 	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
 	MaxFinalResults       int     `mapstructure:"max_final_results"`
 	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
+	// Context Enhancement Configuration
+	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
+	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
+	CalledFunctionDepth    int  `mapstructure:"called_function_depth"`
+	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
@@ -169,6 +174,10 @@ func setDefaults() {
 	viper.SetDefault("search.min_results_for_fuzzy", DefaultMinResultsForFuzzy)
 	viper.SetDefault("search.max_final_results", DefaultMaxFinalResults)
 	viper.SetDefault("search.min_score_threshold", DefaultMinScoreThreshold)
+	viper.SetDefault("search.include_called_functions", DefaultIncludeCalledFunctions)
+	viper.SetDefault("search.max_called_functions", DefaultMaxCalledFunctions)
+	viper.SetDefault("search.called_function_depth", DefaultCalledFunctionDepth)
+	viper.SetDefault("search.max_total_context_chunks", DefaultMaxTotalContextChunks)
 
 	viper.SetDefault("ai.model", DefaultModel)
 	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)

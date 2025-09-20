@@ -77,19 +77,65 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
-	sb.WriteString("I have found some relevant code snippets from the codebase. Please use these to answer the question.\n\n")
-	sb.WriteString("---\n")
+	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
 
-	for _, chunk := range chunks {
-		sb.WriteString(fmt.Sprintf("File: %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
-		sb.WriteString(fmt.Sprintf("Function: %s\n", chunk.FuncName))
-		sb.WriteString("```go\n")
-		sb.WriteString(chunk.Content)
-		sb.WriteString("\n```\n\n")
+	// Separate primary context from called functions for better organization
+	var primaryChunks []*types.CodeChunk
+	var calledChunks []*types.CodeChunk
+
+	// For now, treat all chunks as primary since we don't have a way to distinguish
+	// In the future, this could be enhanced to track which chunks are primary vs called
+	primaryChunks = chunks
+	calledChunks = []*types.CodeChunk{} // Initialize empty slice
+
+	// Primary context (most relevant)
+	if len(primaryChunks) > 0 {
+		sb.WriteString("## Primary Context (Most Relevant)\n")
+		sb.WriteString("---\n")
+		for _, chunk := range primaryChunks {
+			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
+			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
+
+			// Show called functions if available
+			if len(chunk.FunctionsCalled) > 0 {
+				sb.WriteString(fmt.Sprintf("**Calls:** %s\n", strings.Join(chunk.FunctionsCalled, ", ")))
+			}
+
+			// Determine language for syntax highlighting
+			language := chunk.Language
+			if language == "" {
+				language = "go" // default fallback
+			}
+
+			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			sb.WriteString(chunk.Content)
+			sb.WriteString("\n```\n\n")
+		}
+	}
+
+	// Called functions context (supporting information)
+	if len(calledChunks) > 0 {
+		sb.WriteString("## Supporting Context (Called Functions)\n")
+		sb.WriteString("---\n")
+		for _, chunk := range calledChunks {
+			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
+			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
+
+			language := chunk.Language
+			if language == "" {
+				language = "go"
+			}
+
+			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			sb.WriteString(chunk.Content)
+			sb.WriteString("\n```\n\n")
+		}
 	}
 
 	sb.WriteString("---\n\n")
-	sb.WriteString(fmt.Sprintf("Please answer the original question based on the provided context: %s", question))
+	sb.WriteString("Please provide a comprehensive answer to the original question based on the provided context. ")
+	sb.WriteString("Consider the relationships between functions and how they work together. ")
+	sb.WriteString(fmt.Sprintf("Question: %s", question))
 
 	return sb.String()
 }
@@ -111,7 +157,7 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 
 	maxFromKeywords := searchCfg.KeywordLimit
 	if len(allIds) >= 4 {
-		maxFromKeywords = 1 
+		maxFromKeywords = 1
 	}
 
 	words := extractKeywords(question, searchCfg.KeywordMinLength, searchCfg.MaxKeywords)
@@ -145,12 +191,12 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 			}
 			addedFromPattern := 0
 			for _, id := range ids {
-				if !seenIds[id] && addedFromPattern < 1 { 
+				if !seenIds[id] && addedFromPattern < 1 {
 					seenIds[id] = true
 					addedFromPattern++
 				}
 			}
-			if len(allIds) >= 3 { 
+			if len(allIds) >= 3 {
 				break
 			}
 		}
@@ -167,6 +213,15 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 		contextChunks, err = store.GetChunksByIDs(allIds)
 		if err != nil {
 			return nil, fmt.Errorf("failed to retrieve chunks from storage: %w", err)
+		}
+
+		// If enabled, find and include called functions for richer context
+		if searchCfg.IncludeCalledFunctions {
+			contextChunks, err = enhanceContextWithCalledFunctions(store, contextChunks, searchCfg)
+			if err != nil {
+				logrus.Debugf("Failed to enhance context with called functions: %v", err)
+				// Continue with original context if enhancement fails
+			}
 		}
 	} else {
 		logrus.Info("No specific code context found. Asking AI directly.")
@@ -207,6 +262,91 @@ func extractKeywords(question string, minLength int, maxKeywords int) []string {
 	}
 
 	return keywords
+}
+
+// enhanceContextWithCalledFunctions adds the functions called by the primary context chunks
+func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
+	if len(primaryChunks) == 0 {
+		return primaryChunks, nil
+	}
+
+	// Collect all function names called by the primary chunks
+	var allCalledFunctions []string
+	seenFunctions := make(map[string]bool)
+
+	for _, chunk := range primaryChunks {
+		logrus.Debugf("Processing chunk %s with %d function calls: %v", chunk.FuncName, len(chunk.FunctionsCalled), chunk.FunctionsCalled)
+		for _, funcName := range chunk.FunctionsCalled {
+			if !seenFunctions[funcName] && funcName != "" {
+				allCalledFunctions = append(allCalledFunctions, funcName)
+				seenFunctions[funcName] = true
+			}
+		}
+	}
+
+	if len(allCalledFunctions) == 0 {
+		logrus.Debug("No called functions found to enhance context")
+		return primaryChunks, nil
+	}
+
+	// Limit the number of called functions to search for
+	if len(allCalledFunctions) > searchCfg.MaxCalledFunctions {
+		allCalledFunctions = allCalledFunctions[:searchCfg.MaxCalledFunctions]
+	}
+
+	logrus.Debugf("Searching for %d called functions: %v", len(allCalledFunctions), allCalledFunctions)
+
+	// Find chunks for the called functions
+	calledChunks, err := store.GetChunksByFunctionNames(allCalledFunctions)
+	if err != nil {
+		logrus.Warnf("Failed to retrieve called function chunks: %v", err)
+		return primaryChunks, fmt.Errorf("failed to retrieve called function chunks: %w", err)
+	}
+
+	logrus.Debugf("Retrieved %d chunks for called functions", len(calledChunks))
+
+	// Filter out any chunks that are the same as primary chunks
+	var filteredCalledChunks []*types.CodeChunk
+	primaryChunkIds := make(map[string]bool)
+	for _, chunk := range primaryChunks {
+		primaryChunkIds[chunk.ID] = true
+	}
+
+	for _, chunk := range calledChunks {
+		if !primaryChunkIds[chunk.ID] {
+			filteredCalledChunks = append(filteredCalledChunks, chunk)
+		}
+	}
+
+	// Combine primary chunks with called function chunks
+	enhancedChunks := make([]*types.CodeChunk, 0, len(primaryChunks)+len(filteredCalledChunks))
+	seenChunkIds := make(map[string]bool)
+
+	// Add primary chunks first (higher priority)
+	for _, chunk := range primaryChunks {
+		if !seenChunkIds[chunk.ID] {
+			enhancedChunks = append(enhancedChunks, chunk)
+			seenChunkIds[chunk.ID] = true
+		}
+	}
+
+	// Add called function chunks (lower priority)
+	for _, chunk := range filteredCalledChunks {
+		if !seenChunkIds[chunk.ID] {
+			enhancedChunks = append(enhancedChunks, chunk)
+			seenChunkIds[chunk.ID] = true
+		}
+	}
+
+	// Limit total context chunks
+	if len(enhancedChunks) > searchCfg.MaxTotalContextChunks {
+		enhancedChunks = enhancedChunks[:searchCfg.MaxTotalContextChunks]
+	}
+
+	logrus.Infof("Enhanced context: %d primary + %d called functions = %d total chunks",
+		len(primaryChunks), len(filteredCalledChunks), len(enhancedChunks))
+
+	return enhancedChunks, nil
 }
 
 func init() {

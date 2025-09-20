@@ -42,6 +42,12 @@ const (
 	DefaultMaxFinalResults       = 3
 	DefaultMinScoreThreshold     = 0.2
 
+	// Default Context Enhancement settings
+	DefaultIncludeCalledFunctions = true
+	DefaultMaxCalledFunctions     = 3
+	DefaultCalledFunctionDepth    = 1
+	DefaultMaxTotalContextChunks  = 8
+
 	// Default AI settings
 	DefaultModel          = "gemini-2.5-flash"
 	DefaultMaxTokens      = 8000

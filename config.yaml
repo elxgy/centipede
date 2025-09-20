@@ -26,20 +26,20 @@ indexing:
 
 search:
   max_results: 15
-  similarity_threshold: 0.8
+  similarity_threshold: 0.7
   context_window: 10
-  max_context_chunks: 4        # Maximum chunks to send to AI
-  full_query_limit: 8          # Max results from full question search
-  full_query_threshold: 0.2    # Minimum score for full question results
-  keyword_limit: 3             # Max results from keyword search
-  keyword_threshold: 0.15      # Minimum score for keyword results
+  max_context_chunks: 8        # Maximum chunks to send to AI
+  full_query_limit: 10         # Max results from full question search
+  full_query_threshold: 0.15   # Minimum score for full question results
+  keyword_limit: 5             # Max results from keyword search
+  keyword_threshold: 0.1       # Minimum score for keyword results
   keyword_min_length: 4        # Minimum keyword length to search
   max_keywords: 4              # Maximum keywords to extract
   fallback_limit: 2            # Max results from fallback search
   fallback_threshold: 0.1      # Minimum score for fallback results
   # Intelligent Search Configuration
-  phrase_search_threshold: 0.3  # Threshold for exact phrase matches
-  term_search_threshold: 0.15   # Threshold for individual term matches
+  phrase_search_threshold: 0.2  # Threshold for exact phrase matches (was 0.3)
+  term_search_threshold: 0.1    # Threshold for individual term matches (was 0.15)
   fuzzy_search_threshold: 0.05  # Threshold for fuzzy/partial matches
   phrase_base_score: 0.8        # Base score for phrase matches
   term_base_score: 0.4          # Base score for term matches
@@ -49,9 +49,14 @@ search:
   frequency_boost: 0.1          # Score boost per additional occurrence
   existing_result_boost: 0.1    # Score boost for terms in existing results
   term_min_length: 3            # Minimum length for search terms
-  min_results_for_fuzzy: 5      # Minimum results before enabling fuzzy search
-  max_final_results: 3       # Maximum final results to return
-  min_score_threshold: 0.2      # Minimum score to include in results
+  min_results_for_fuzzy: 3      # Minimum results before enabling fuzzy search (was 5)
+  max_final_results: 8          # Maximum final results to return (was 5)
+  min_score_threshold: 0.1      # Minimum score to include in results (was 0.2)
+  # Context Enhancement Configuration
+  include_called_functions: true  # Include functions called by primary results
+  max_called_functions: 3         # Maximum called functions to include
+  called_function_depth: 1        # Depth of function call chain to follow  
+  max_total_context_chunks: 8     # Maximum total chunks (primary + called)
 
 ai:
   model: "gemini-2.5-flash"

@@ -48,21 +48,79 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 			doc = fn.Doc.Text()
 		}
 
+		// Extract function calls from the function body
+		functionsCalled := extractFunctionCalls(fn)
+
 		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
 		chunks = append(chunks, &types.CodeChunk{
-			ID:        id,
-			FilePath:  filePath,
-			FuncName:  fn.Name.Name,
-			StartLine: startLine,
-			EndLine:   endLine,
-			Content:   chunkContent,
-			Language:  "go",
-			Package:   file.Name.Name,
-			DocString: doc,
+			ID:              id,
+			FilePath:        filePath,
+			FuncName:        fn.Name.Name,
+			StartLine:       startLine,
+			EndLine:         endLine,
+			Content:         chunkContent,
+			FunctionsCalled: functionsCalled,
+			Language:        "go",
+			Package:         file.Name.Name,
+			DocString:       doc,
 		})
 
 		return true
 	})
 
 	return chunks, nil
+}
+
+// extractFunctionCalls extracts function calls from a function declaration
+func extractFunctionCalls(fn *ast.FuncDecl) []string {
+	var calls []string
+	seen := make(map[string]bool)
+
+	if fn.Body == nil {
+		return calls
+	}
+
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.CallExpr:
+			var funcName string
+
+			switch fun := node.Fun.(type) {
+			case *ast.Ident:
+				// Simple function call: functionName()
+				funcName = fun.Name
+			case *ast.SelectorExpr:
+				// Method call: obj.method() or package.function()
+				if ident, ok := fun.X.(*ast.Ident); ok {
+					// Store both the qualified name and just the function name
+					qualifiedName := ident.Name + "." + fun.Sel.Name
+					simpleName := fun.Sel.Name
+
+					// Add qualified name
+					if !seen[qualifiedName] {
+						calls = append(calls, qualifiedName)
+						seen[qualifiedName] = true
+					}
+
+					// Also add simple name for better matching
+					if !seen[simpleName] {
+						calls = append(calls, simpleName)
+						seen[simpleName] = true
+					}
+				} else {
+					// For more complex expressions, just use the method name
+					funcName = fun.Sel.Name
+				}
+			}
+
+			// Add to list if not already seen and not empty
+			if funcName != "" && !seen[funcName] {
+				calls = append(calls, funcName)
+				seen[funcName] = true
+			}
+		}
+		return true
+	})
+
+	return calls
 }
