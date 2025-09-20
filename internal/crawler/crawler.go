@@ -3,7 +3,6 @@ package crawler
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Cabritto-Corps/centipede/internal/config"
 	"github.com/bmatcuk/doublestar/v4"
@@ -73,14 +72,9 @@ func (c *Crawler) shouldExclude(path string, d os.DirEntry) bool {
 }
 
 func (c *Crawler) isSupported(path string) bool {
-	ext := strings.TrimPrefix(filepath.Ext(path), ".")
-	var lang string
-	switch ext {
-	case "go":
-		lang = "go"
-	case "py":
-		lang = "python"
-	default:
+	ext := filepath.Ext(path)
+	lang, ok := config.GetLanguageFromExtension(ext)
+	if !ok {
 		return false
 	}
 

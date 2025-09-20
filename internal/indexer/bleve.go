@@ -17,7 +17,7 @@ func CreateBleveIndexer(cfg *config.Config) (*BleveIndexer, error) {
 	indexPath := cfg.Storage.IndexPath
 	index, err := bleve.Open(indexPath)
 	if err != nil {
-		mapping := buildMapping()
+		mapping := buildMapping(cfg)
 		index, err = bleve.New(indexPath, mapping)
 		if err != nil {
 			return nil, err
@@ -26,27 +26,27 @@ func CreateBleveIndexer(cfg *config.Config) (*BleveIndexer, error) {
 	return &BleveIndexer{index: index, config: cfg}, nil
 }
 
-func buildMapping() mapping.IndexMapping {
+func buildMapping(cfg *config.Config) mapping.IndexMapping {
 	mapping := bleve.NewIndexMapping()
-	mapping.DefaultAnalyzer = "en"
+	mapping.DefaultAnalyzer = cfg.Indexing.Mapping.DefaultAnalyzer
 
 	chunkMapping := bleve.NewDocumentMapping()
 
 	contentFieldMapping := bleve.NewTextFieldMapping()
-	contentFieldMapping.Analyzer = "en"
-	chunkMapping.AddFieldMappingsAt("content", contentFieldMapping)
+	contentFieldMapping.Analyzer = cfg.Indexing.Mapping.ContentFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.ContentFieldName, contentFieldMapping)
 
 	funcNameFieldMapping := bleve.NewTextFieldMapping()
-	funcNameFieldMapping.Analyzer = "keyword"
-	chunkMapping.AddFieldMappingsAt("funcname", funcNameFieldMapping)
+	funcNameFieldMapping.Analyzer = cfg.Indexing.Mapping.FuncNameFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.FuncNameFieldName, funcNameFieldMapping)
 
 	langFieldMapping := bleve.NewTextFieldMapping()
-	langFieldMapping.Analyzer = "keyword"
-	chunkMapping.AddFieldMappingsAt("language", langFieldMapping)
+	langFieldMapping.Analyzer = cfg.Indexing.Mapping.LangFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.LangFieldName, langFieldMapping)
 
-	chunkMapping.AddSubDocumentMapping("embedding", bleve.NewDocumentDisabledMapping())
+	chunkMapping.AddSubDocumentMapping(cfg.Indexing.Mapping.EmbeddingFieldName, bleve.NewDocumentDisabledMapping())
 
-	mapping.AddDocumentMapping("CodeChunk", chunkMapping)
+	mapping.AddDocumentMapping(cfg.Indexing.Mapping.CodeChunkDocName, chunkMapping)
 
 	return mapping
 }
@@ -68,7 +68,7 @@ func (b *BleveIndexer) SearchWithLimit(query string, limit int, minScore float64
 
 	searchRequest := bleve.NewSearchRequest(queryStringQuery)
 	searchRequest.Size = limit
-	searchRequest.IncludeLocations = false
+	searchRequest.IncludeLocations = b.config.Search.IncludeLocations
 
 	searchResult, err := b.index.Search(searchRequest)
 	if err != nil {

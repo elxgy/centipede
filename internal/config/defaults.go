@@ -15,6 +15,9 @@ const (
 	DefaultSimilarityThreshold = 0.8
 	DefaultContextWindow       = 10
 
+	// Default search settings
+	DefaultSearchIncludeLocations = false
+
 	// Default AI Context Search settings
 	DefaultMaxContextChunks   = 4
 	DefaultFullQueryLimit     = 8
@@ -47,6 +50,17 @@ const (
 	DefaultMaxCalledFunctions     = 3
 	DefaultCalledFunctionDepth    = 1
 	DefaultMaxTotalContextChunks  = 8
+
+	// Default Index Mapping settings
+	DefaultIndexMappingDefaultAnalyzer      = "en"
+	DefaultIndexMappingContentFieldAnalyzer = "en"
+	DefaultIndexMappingFuncNameFieldAnalyzer = "keyword"
+	DefaultIndexMappingLangFieldAnalyzer    = "keyword"
+	DefaultIndexMappingContentFieldName     = "content"
+	DefaultIndexMappingFuncNameFieldName    = "funcname"
+	DefaultIndexMappingLangFieldName        = "language"
+	DefaultIndexMappingEmbeddingFieldName   = "embedding"
+	DefaultIndexMappingCodeChunkDocName     = "CodeChunk"
 
 	// Default AI settings
 	DefaultModel          = "gemini-2.5-flash"

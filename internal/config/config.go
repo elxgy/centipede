@@ -31,6 +31,20 @@ type IndexingConfig struct {
 	MaxFileSize int64    `mapstructure:"max_file_size"`
 	Languages   []string `mapstructure:"languages"`
 	Workers     int      `mapstructure:"workers"`
+	Mapping     IndexMappingConfig `mapstructure:"mapping"`
+}
+
+// IndexMappingConfig holds the configuration for the Bleve index mapping.
+type IndexMappingConfig struct {
+	DefaultAnalyzer      string `mapstructure:"default_analyzer"`
+	ContentFieldAnalyzer string `mapstructure:"content_field_analyzer"`
+	FuncNameFieldAnalyzer string `mapstructure:"func_name_field_analyzer"`
+	LangFieldAnalyzer    string `mapstructure:"lang_field_analyzer"`
+	ContentFieldName     string `mapstructure:"content_field_name"`
+	FuncNameFieldName    string `mapstructure:"func_name_field_name"`
+	LangFieldName        string `mapstructure:"lang_field_name"`
+	EmbeddingFieldName   string `mapstructure:"embedding_field_name"`
+	CodeChunkDocName     string `mapstructure:"code_chunk_doc_name"`
 }
 
 // SearchConfig holds search-specific configuration
@@ -38,6 +52,7 @@ type SearchConfig struct {
 	MaxResults          int     `mapstructure:"max_results"`
 	SimilarityThreshold float64 `mapstructure:"similarity_threshold"`
 	ContextWindow       int     `mapstructure:"context_window"`
+	IncludeLocations       bool `mapstructure:"include_locations"`
 	// AI Context Search Configuration
 	MaxContextChunks   int     `mapstructure:"max_context_chunks"`
 	FullQueryLimit     int     `mapstructure:"full_query_limit"`
@@ -148,9 +163,20 @@ func setDefaults() {
 	viper.SetDefault("indexing.languages", SupportedLanguages())
 	viper.SetDefault("indexing.workers", DefaultWorkers)
 
+	viper.SetDefault("indexing.mapping.default_analyzer", DefaultIndexMappingDefaultAnalyzer)
+	viper.SetDefault("indexing.mapping.content_field_analyzer", DefaultIndexMappingContentFieldAnalyzer)
+	viper.SetDefault("indexing.mapping.func_name_field_analyzer", DefaultIndexMappingFuncNameFieldAnalyzer)
+	viper.SetDefault("indexing.mapping.lang_field_analyzer", DefaultIndexMappingLangFieldAnalyzer)
+	viper.SetDefault("indexing.mapping.content_field_name", DefaultIndexMappingContentFieldName)
+	viper.SetDefault("indexing.mapping.func_name_field_name", DefaultIndexMappingFuncNameFieldName)
+	viper.SetDefault("indexing.mapping.lang_field_name", DefaultIndexMappingLangFieldName)
+	viper.SetDefault("indexing.mapping.embedding_field_name", DefaultIndexMappingEmbeddingFieldName)
+	viper.SetDefault("indexing.mapping.code_chunk_doc_name", DefaultIndexMappingCodeChunkDocName)
+
 	viper.SetDefault("search.max_results", DefaultSearchBatchSize)
 	viper.SetDefault("search.similarity_threshold", DefaultSimilarityThreshold)
 	viper.SetDefault("search.context_window", DefaultContextWindow)
+	viper.SetDefault("search.include_locations", DefaultSearchIncludeLocations)
 	viper.SetDefault("search.max_context_chunks", DefaultMaxContextChunks)
 	viper.SetDefault("search.full_query_limit", DefaultFullQueryLimit)
 	viper.SetDefault("search.full_query_threshold", DefaultFullQueryThreshold)

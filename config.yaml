@@ -23,11 +23,22 @@ indexing:
     - go
     - python
   workers: 4
+  mapping:
+    default_analyzer: "en"
+    content_field_analyzer: "en"
+    func_name_field_analyzer: "keyword"
+    lang_field_analyzer: "keyword"
+    content_field_name: "content"
+    func_name_field_name: "funcname"
+    lang_field_name: "language"
+    embedding_field_name: "embedding"
+    code_chunk_doc_name: "CodeChunk"
 
 search:
   max_results: 15
   similarity_threshold: 0.7
   context_window: 10
+  include_locations: false
   max_context_chunks: 8        # Maximum chunks to send to AI
   full_query_limit: 10         # Max results from full question search
   full_query_threshold: 0.15   # Minimum score for full question results
