@@ -62,11 +62,11 @@
    - YAML config files with environment variable overrides.
    - Proper precedence order for configuration sources.
 
-6. **CLI** (`cmd/centipede/`)
-   - Cobra-based command-line interface.
+6. **CLI** (`cmd/`)
+   - Cobra-based command-line interface with simplified structure.
    - `index` command for indexing with incremental updates.
    - `search` command for querying the index with filters.
-   - `ask` command for AI-powered code explanations.
+   - `ask` command for AI-powered code explanations with multi-strategy search.
 
 ### Data Flow
 
@@ -77,7 +77,7 @@
 `User Query → CLI (search) → Indexer (Bleve) → Storage (SQLite) → Results`
 
 **Asking:**
-`User Question → CLI (ask) → Indexer (Bleve) → Storage (SQLite) → AI (Gemini 2.5 Flash) → Context-Aware Answer`
+`User Question → CLI (ask) → Multi-Strategy Search → Indexer (Bleve) → Storage (SQLite) → AI (Gemini 2.5 Flash) → Context-Aware Answer`
 
 ## Current Implementation Status
 
@@ -116,6 +116,34 @@
 - [x] Comprehensive error handling and validation
 - [x] Documentation updates reflecting current implementation
 
+#### Phase 6: AI Search Enhancement ✅ COMPLETE
+- [x] Multi-strategy search implementation for better context finding
+- [x] Keyword extraction with intelligent stop-word filtering
+- [x] Fallback pattern search for common programming concepts
+- [x] Duplicate result deduplication and result limiting
+- [x] Improved question-to-code matching across diverse codebases
+
+### Advanced AI Search Strategy
+
+The `ask` command uses a sophisticated 3-layer search strategy to find relevant code context:
+
+**Strategy 1: Full Question Search**
+- Searches the complete user question as-is
+- Effective when questions directly match code terminology
+
+**Strategy 2: Keyword Extraction & Search**
+- Intelligently extracts meaningful keywords from questions
+- Filters out stop words ("what", "is", "the", "how", etc.)
+- Searches each keyword individually and combines results
+- Adapts to different question phrasings and technical terms
+
+**Strategy 3: Fallback Pattern Search**
+- Uses common programming patterns if no specific results found
+- Searches terms like "main", "init", "create", "start", "run", "execute"
+- Prevents empty responses and provides relevant starting points
+
+This approach ensures questions like "what's the entry point" successfully find `main` functions, while "how does indexing work" locates relevant indexing code, regardless of exact terminology matches.
+
 ## Adding a New Language
 
 1. **Implement `Parser` interface** in a new file in `internal/crawler/`.
@@ -147,8 +175,10 @@
 
 3. **AI Performance**
    - ✅ **Thinking mode disabled**: 3x faster responses for code explanation tasks
+   - ✅ **Multi-strategy search**: Improved context finding reduces irrelevant responses
    - ✅ **Context optimization**: Relevant code chunk selection for focused responses
    - ✅ **Temperature tuning**: Low temperature (0.1) for consistent, factual explanations
+   - ✅ **Result limiting**: Maximum 10 chunks per query to avoid overwhelming AI context
 
 ## Debugging
 

@@ -72,3 +72,4 @@ venv/
 build/
 dist/
 out/
+docs/PROJECT.md
