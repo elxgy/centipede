@@ -63,7 +63,6 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 			endLine := int(funcNode.EndPoint().Row) + 1
 			funcContent := funcNode.Content(content)
 
-			// Extract function calls from the function body
 			functionsCalled := extractPythonFunctionCalls(funcNode, content)
 
 			id := fmt.Sprintf("%s:%s@%d", filePath, funcName, startLine)

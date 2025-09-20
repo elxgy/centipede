@@ -16,7 +16,6 @@ type AppServices struct {
 	Indexer indexer.Indexer
 }
 
-// Close properly closes all services
 func (a *AppServices) Close() {
 	if a.Store != nil {
 		a.Store.Close()

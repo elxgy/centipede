@@ -48,7 +48,6 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 			doc = fn.Doc.Text()
 		}
 
-		// Extract function calls from the function body
 		functionsCalled := extractFunctionCalls(fn)
 
 		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)

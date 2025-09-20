@@ -154,7 +154,6 @@ func (e *IndexerEngine) removeFileFromIndex(filePath string) error {
 	return nil
 }
 
-// cleanupDeletedFiles removes data for files that no longer exist.
 func (e *IndexerEngine) cleanupDeletedFiles(currentFiles map[string]bool) (int, error) {
 	trackedFiles, err := e.Store.GetAllTrackedFiles()
 	if err != nil {
