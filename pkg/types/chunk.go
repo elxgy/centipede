@@ -1,0 +1,86 @@
+package types
+
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// JSONStringSlice implements SQL Scanner/Valuer for automatic JSON conversion.
+type JSONStringSlice []string
+
+func (s *JSONStringSlice) Scan(value interface{}) error {
+	if value == nil {
+		*s = nil
+		return nil
+	}
+	b, ok := value.([]byte)
+	if !ok {
+		return fmt.Errorf("Scan source was not []byte; it was %T", value)
+	}
+	if len(b) == 0 {
+		*s = nil
+		return nil
+	}
+	return json.Unmarshal(b, s)
+}
+
+func (s JSONStringSlice) Value() (driver.Value, error) {
+	if s == nil {
+		return nil, nil
+	}
+	return json.Marshal(s)
+}
+
+type CodeChunk struct {
+	ID              string          `json:"id" db:"id"`
+	FilePath        string          `json:"file_path" db:"file_path"`
+	FuncName        string          `json:"func_name" db:"func_name"`
+	StartLine       int             `json:"start_line" db:"start_line"`
+	EndLine         int             `json:"end_line" db:"end_line"`
+	Content         string          `json:"content" db:"content"`
+	FunctionsCalled JSONStringSlice `json:"functions_called" db:"functions_called"`
+
+	Language     string          `json:"language" db:"language"`
+	Package      string          `json:"package" db:"package"`
+	Signature    string          `json:"signature" db:"signature"`
+	DocString    string          `json:"doc_string" db:"doc_string"`
+	Complexity   int             `json:"complexity" db:"complexity"`
+	Dependencies JSONStringSlice `json:"dependencies" db:"dependencies"`
+	Tags         JSONStringSlice `json:"tags" db:"tags"`
+
+	Hash         string    `json:"hash" db:"hash"`
+	LastModified time.Time `json:"last_modified" db:"last_modified"`
+	IndexedAt    time.Time `json:"indexed_at" db:"indexed_at"`
+
+	Embedding   []float32 `json:"embedding,omitempty" db:"-"`
+	SearchScore float64   `json:"search_score,omitempty" db:"-"`
+}
+
+type FileMetadata struct {
+	Path         string    `json:"path" db:"path"`
+	Hash         string    `json:"hash" db:"hash"`
+	LastModified time.Time `json:"last_modified" db:"last_modified"`
+	Language     string    `json:"language" db:"language"`
+	Size         int64     `json:"size" db:"size"`
+}
+
+type ProjectState struct {
+	RootPath    string    `json:"root_path" db:"root_path"`
+	LastIndexed time.Time `json:"last_indexed" db:"last_indexed"`
+	TotalFiles  int       `json:"total_files" db:"total_files"`
+	TotalChunks int       `json:"total_chunks" db:"total_chunks"`
+	Version     string    `json:"version" db:"version"`
+}
+
+type SearchQuery struct {
+	Text          string   `json:"text"`
+	Language      []string `json:"language,omitempty"`
+	FilePath      []string `json:"file_path,omitempty"`
+	FunctionName  []string `json:"function_name,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
+	Limit         int      `json:"limit"`
+	MinScore      float64  `json:"min_score"`
+	ContextWindow int      `json:"context_window"`
+}

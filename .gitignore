@@ -7,6 +7,7 @@
 *.dll
 *.so
 *.dylib
+centipede
 
 # Test binary, built with `go test -c`
 *.test
@@ -24,9 +25,58 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Environment files
 .env
+.env.local
+.env.production
 
-# Editor/IDE
-# .idea/
-# .vscode/
+# Centipede specific
+data/
+*.db
+*.db-journal
+logs/
+*.log
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Python (for indexed projects)
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+
+# Temporary files
+*.tmp
+*.temp
+.temp/
+
+# Build directories
+build/
+dist/
+out/
+
+# Original test files
+test.go
+api_test.go
+CONTRIBUTING.md
+docs/
+STATUS.md
+PROJECT.md
