@@ -31,7 +31,7 @@ search:
 
 ai:
   model: "gemini-2.5-flash"
-  max_tokens: 32000
+  max_tokens: 8000
   temperature: 0.1
   thinking_budget: 0
 
