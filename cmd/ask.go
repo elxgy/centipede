@@ -222,61 +222,17 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 }
 
 func extractKeywords(question string, minLength int, maxKeywords int) []string {
-	questionLower := strings.ToLower(question)
-
-	// For broad questions, use more inclusive keyword extraction
-	isBroadQuestion := isBroadOverviewQuestion(questionLower)
-
-	// Adjust stop words based on question type
-	stopWords := map[string]bool{
-		"what": true, "is": true, "the": true, "of": true, "how": true, "does": true,
-		"do": true, "can": true, "will": true, "where": true, "when": true, "why": true,
-		"who": true, "which": true, "this": true, "that": true, "these": true, "those": true,
-		"a": true, "an": true, "and": true, "or": true, "but": true, "in": true, "on": true,
-		"at": true, "to": true, "for": true, "with": true, "by": true, "from": true,
-		"up": true, "about": true, "into": true, "through": true, "during": true,
-		"before": true, "after": true, "above": true, "below": true, "between": true,
-	}
-
-	// For broad questions, don't filter out these potentially useful words
-	if !isBroadQuestion {
-		stopWords["work"] = true
-		stopWords["works"] = true
-		stopWords["code"] = true
-		stopWords["function"] = true
-		stopWords["method"] = true
-	}
-
-	words := strings.FieldsFunc(questionLower, func(c rune) bool {
-		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+	words := strings.FieldsFunc(strings.ToLower(question), func(c rune) bool {
+		return !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
 	})
 
 	var keywords []string
-
-	// For broad questions, use shorter minimum length and include important terms
-	effectiveMinLength := minLength
-	if isBroadQuestion {
-		effectiveMinLength = 3 // Allow shorter keywords for broad questions
-	}
-
 	for _, word := range words {
-		word = strings.TrimSpace(word)
-		if len(word) >= effectiveMinLength && !stopWords[word] {
+		if len(word) >= minLength && !isCommonEnglishWord(word) {
 			keywords = append(keywords, word)
 		}
 	}
-
-	// For broad questions, add semantic keywords
-	if isBroadQuestion {
-		semanticKeywords := []string{"main", "primary", "core", "key", "start", "begin", "entry", "handler", "manager", "process"}
-		for _, semantic := range semanticKeywords {
-			if !contains(keywords, semantic) {
-				keywords = append(keywords, semantic)
-			}
-		}
-	}
-
-	if len(keywords) > maxKeywords {
+	if maxKeywords > 0 && len(keywords) > maxKeywords {
 		keywords = keywords[:maxKeywords]
 	}
 
@@ -358,64 +314,178 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 
 func detectBroadQuestionPatterns(question string) []string {
 	questionLower := strings.ToLower(question)
-	var patterns []string
 
-	if strings.Contains(questionLower, "what") && (strings.Contains(questionLower, "application") || strings.Contains(questionLower, "app") || strings.Contains(questionLower, "program")) {
-		patterns = append(patterns, "main", "setup", "initialize", "run", "start", "launch", "entry")
+	intent := analyzeQuestionIntent(questionLower)
+
+	return generateSemanticSearchTerms(intent, questionLower)
+}
+
+type QuestionIntent struct {
+	Type       string   
+	Focus      []string 
+	Scope      string  
+	Confidence float64 
+}
+
+func analyzeQuestionIntent(question string) QuestionIntent {
+	intent := QuestionIntent{
+		Focus: extractDomainTerms(question),
+		Scope: determineScopeLevel(question),
 	}
 
-	if strings.Contains(questionLower, "main") && (strings.Contains(questionLower, "function") || strings.Contains(questionLower, "idea") || strings.Contains(questionLower, "purpose")) {
-		patterns = append(patterns, "main", "primary", "core", "key", "important", "essential")
+	intentPatterns := map[string][]string{
+		"overview":      {"what", "does", "do", "purpose", "about", "overview", "summary"},
+		"functionality": {"how", "work", "function", "operate", "behave", "perform"},
+		"architecture":  {"structure", "design", "architecture", "organization", "layout"},
+		"entry_point":   {"start", "begin", "entry", "main", "initial", "first"},
+		"components":    {"part", "component", "module", "piece", "element", "section"},
+		"workflow":      {"process", "flow", "step", "sequence", "procedure", "method"},
 	}
 
-	if strings.Contains(questionLower, "structure") || strings.Contains(questionLower, "architecture") || strings.Contains(questionLower, "design") {
-		patterns = append(patterns, "struct", "type", "interface", "model", "config", "setup")
-	}
+	bestMatch := ""
+	maxScore := 0.0
 
-	if strings.Contains(questionLower, "how") && (strings.Contains(questionLower, "work") || strings.Contains(questionLower, "function")) {
-		patterns = append(patterns, "process", "handle", "manage", "execute", "perform", "operation")
-	}
-
-	if strings.Contains(questionLower, "what") && (strings.Contains(questionLower, "do") || strings.Contains(questionLower, "does")) {
-		patterns = append(patterns, "handler", "processor", "manager", "controller", "service", "worker")
-	}
-
-	seen := make(map[string]bool)
-	uniquePatterns := []string{}
-	for _, pattern := range patterns {
-		if !seen[pattern] {
-			uniquePatterns = append(uniquePatterns, pattern)
-			seen[pattern] = true
+	for intentType, markers := range intentPatterns {
+		score := calculateIntentScore(question, markers)
+		if score > maxScore {
+			maxScore = score
+			bestMatch = intentType
 		}
 	}
 
-	return uniquePatterns
+	intent.Type = bestMatch
+	intent.Confidence = maxScore
+
+	return intent
 }
 
-func isBroadOverviewQuestion(questionLower string) bool {
-	broadIndicators := []string{
-		"what does the application do",
-		"what the application does",
-		"what does this do",
-		"what this does",
-		"main idea",
-		"main purpose",
-		"main functions",
-		"main features",
-		"overview",
-		"purpose of",
-		"what is this",
-		"how does this work",
-		"what are the main",
+func calculateIntentScore(question string, markers []string) float64 {
+	words := strings.Fields(question)
+	if len(words) == 0 {
+		return 0.0
 	}
 
-	for _, indicator := range broadIndicators {
-		if strings.Contains(questionLower, indicator) {
+	matchCount := 0
+	for _, word := range words {
+		for _, marker := range markers {
+			if strings.Contains(word, marker) || strings.Contains(marker, word) {
+				matchCount++
+				break
+			}
+		}
+	}
+
+	return float64(matchCount) / float64(len(words))
+}
+
+func extractDomainTerms(question string) []string {
+	words := strings.FieldsFunc(question, func(c rune) bool {
+		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+	})
+
+	var domainTerms []string
+
+	technicalIndicators := []string{
+		"function", "method", "class", "struct", "interface", "api", "service",
+		"handler", "controller", "manager", "processor", "worker", "client",
+		"server", "database", "config", "setting", "parameter", "variable",
+		"algorithm", "logic", "data", "model", "view", "component", "module",
+	}
+
+	for _, word := range words {
+		wordLower := strings.ToLower(word)
+	
+		if len(wordLower) > 3 && !isCommonEnglishWord(wordLower) {
+			domainTerms = append(domainTerms, wordLower)
+		}
+
+		for _, tech := range technicalIndicators {
+			if strings.Contains(wordLower, tech) || strings.Contains(tech, wordLower) {
+				if !contains(domainTerms, wordLower) {
+					domainTerms = append(domainTerms, wordLower)
+				}
+				break
+			}
+		}
+	}
+
+	return domainTerms
+}
+
+func determineScopeLevel(question string) string {
+	broadIndicators := []string{"what", "overview", "general", "main", "primary", "core", "basic"}
+	specificIndicators := []string{"how", "when", "where", "which", "specific", "particular"}
+	detailedIndicators := []string{"detail", "explain", "describe", "analyze", "implementation"}
+
+	broadScore := calculateIntentScore(question, broadIndicators)
+	specificScore := calculateIntentScore(question, specificIndicators)
+	detailedScore := calculateIntentScore(question, detailedIndicators)
+
+	if broadScore > specificScore && broadScore > detailedScore {
+		return "broad"
+	} else if detailedScore > specificScore {
+		return "detailed"
+	}
+	return "specific"
+}
+
+func generateSemanticSearchTerms(intent QuestionIntent, question string) []string {
+	var searchTerms []string
+
+	searchTerms = append(searchTerms, intent.Focus...)
+	intentTerms := map[string][]string{
+		"overview":      {"main", "primary", "core", "entry", "start", "init"},
+		"functionality": {"handle", "process", "manage", "execute", "perform", "run"},
+		"architecture":  {"struct", "type", "interface", "model", "design", "pattern"},
+		"entry_point":   {"main", "start", "init", "begin", "entry", "launch"},
+		"components":    {"handler", "manager", "service", "controller", "processor"},
+		"workflow":      {"process", "flow", "step", "method", "procedure", "algorithm"},
+	}
+
+	if terms, exists := intentTerms[intent.Type]; exists {
+		searchTerms = append(searchTerms, terms...)
+	}
+
+	if intent.Scope == "broad" {
+		searchTerms = append(searchTerms, "function", "method", "type", "struct", "interface")
+	}
+
+	// Remove duplicates
+	return removeDuplicates(searchTerms)
+}
+
+func isCommonEnglishWord(word string) bool {
+	commonWords := []string{
+		"the", "and", "for", "are", "but", "not", "you", "all", "can", "had",
+		"her", "was", "one", "our", "out", "day", "get", "has", "him", "his",
+		"may", "new", "now", "old", "see", "two", "who", "boy", "did", "she",
+		"use", "way", "many", "then", "them", "these", "would", "there", "their",
+		"been", "said", "each", "which", "make", "like", "into", "time", "very",
+		"when", "come", "here", "just", "know", "take", "than", "only", "think",
+		"also", "back", "after", "first", "well", "year", "such", "good", "much",
+		"before", "must", "through", "where", "being", "every", "those", "most", "still",
+	}
+
+	for _, common := range commonWords {
+		if word == common {
 			return true
 		}
 	}
-
 	return false
+}
+
+func removeDuplicates(slice []string) []string {
+	seen := make(map[string]bool)
+	result := []string{}
+
+	for _, item := range slice {
+		if !seen[item] && item != "" {
+			seen[item] = true
+			result = append(result, item)
+		}
+	}
+
+	return result
 }
 
 func contains(slice []string, item string) bool {
