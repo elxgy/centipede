@@ -20,13 +20,17 @@ func main() {
 func loadEnvFromExecutableDir() {
 	executable, err := os.Executable()
 	if err != nil {
-		godotenv.Load()
+		if err := godotenv.Load(); err != nil {
+			return
+		}
 		return
 	}
 
 	realExecutable, err := filepath.EvalSymlinks(executable)
 	if err != nil {
-		godotenv.Load()
+		if err := godotenv.Load(); err != nil {
+			return
+		}
 		return
 	}
 
@@ -48,6 +52,8 @@ func loadEnvFromExecutableDir() {
 	}
 
 	if !loaded {
-		godotenv.Load()
+		if err := godotenv.Load(); err != nil {
+			return
+		}
 	}
 }
