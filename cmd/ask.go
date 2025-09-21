@@ -173,20 +173,24 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 	}
 
 	if len(allIds) < 2 {
-		commonPatterns := []string{"main", "init", "new", "create", "start", "run"}
-		for _, pattern := range commonPatterns {
+		commonPatterns := []string{"main", "init", "new", "create", "start", "run", "execute", "setup", "begin"}
+		broadQuestionPatterns := detectBroadQuestionPatterns(question)
+		fallbackPatterns := append(commonPatterns, broadQuestionPatterns...)
+
+		for _, pattern := range fallbackPatterns {
 			ids, err := idx.SearchWithLimit(pattern, searchCfg.FallbackLimit, searchCfg.FallbackThreshold)
 			if err != nil {
 				continue
 			}
 			addedFromPattern := 0
 			for _, id := range ids {
-				if !seenIds[id] && addedFromPattern < 1 {
+				if !seenIds[id] && addedFromPattern < 2 {
+					allIds = append(allIds, id)
 					seenIds[id] = true
 					addedFromPattern++
 				}
 			}
-			if len(allIds) >= 3 {
+			if len(allIds) >= 6 {
 				break
 			}
 		}
@@ -218,9 +222,12 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 }
 
 func extractKeywords(question string, minLength int, maxKeywords int) []string {
+	questionLower := strings.ToLower(question)
 
-	question = strings.ToLower(question)
+	// For broad questions, use more inclusive keyword extraction
+	isBroadQuestion := isBroadOverviewQuestion(questionLower)
 
+	// Adjust stop words based on question type
 	stopWords := map[string]bool{
 		"what": true, "is": true, "the": true, "of": true, "how": true, "does": true,
 		"do": true, "can": true, "will": true, "where": true, "when": true, "why": true,
@@ -229,18 +236,43 @@ func extractKeywords(question string, minLength int, maxKeywords int) []string {
 		"at": true, "to": true, "for": true, "with": true, "by": true, "from": true,
 		"up": true, "about": true, "into": true, "through": true, "during": true,
 		"before": true, "after": true, "above": true, "below": true, "between": true,
-		"work": true, "works": true, "code": true, "function": true, "method": true,
 	}
 
-	words := strings.FieldsFunc(question, func(c rune) bool {
+	// For broad questions, don't filter out these potentially useful words
+	if !isBroadQuestion {
+		stopWords["work"] = true
+		stopWords["works"] = true
+		stopWords["code"] = true
+		stopWords["function"] = true
+		stopWords["method"] = true
+	}
+
+	words := strings.FieldsFunc(questionLower, func(c rune) bool {
 		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
 	})
 
 	var keywords []string
+
+	// For broad questions, use shorter minimum length and include important terms
+	effectiveMinLength := minLength
+	if isBroadQuestion {
+		effectiveMinLength = 3 // Allow shorter keywords for broad questions
+	}
+
 	for _, word := range words {
 		word = strings.TrimSpace(word)
-		if len(word) > minLength && !stopWords[word] {
+		if len(word) >= effectiveMinLength && !stopWords[word] {
 			keywords = append(keywords, word)
+		}
+	}
+
+	// For broad questions, add semantic keywords
+	if isBroadQuestion {
+		semanticKeywords := []string{"main", "primary", "core", "key", "start", "begin", "entry", "handler", "manager", "process"}
+		for _, semantic := range semanticKeywords {
+			if !contains(keywords, semantic) {
+				keywords = append(keywords, semantic)
+			}
 		}
 	}
 
@@ -322,6 +354,77 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 	}
 
 	return enhancedChunks, nil
+}
+
+func detectBroadQuestionPatterns(question string) []string {
+	questionLower := strings.ToLower(question)
+	var patterns []string
+
+	if strings.Contains(questionLower, "what") && (strings.Contains(questionLower, "application") || strings.Contains(questionLower, "app") || strings.Contains(questionLower, "program")) {
+		patterns = append(patterns, "main", "setup", "initialize", "run", "start", "launch", "entry")
+	}
+
+	if strings.Contains(questionLower, "main") && (strings.Contains(questionLower, "function") || strings.Contains(questionLower, "idea") || strings.Contains(questionLower, "purpose")) {
+		patterns = append(patterns, "main", "primary", "core", "key", "important", "essential")
+	}
+
+	if strings.Contains(questionLower, "structure") || strings.Contains(questionLower, "architecture") || strings.Contains(questionLower, "design") {
+		patterns = append(patterns, "struct", "type", "interface", "model", "config", "setup")
+	}
+
+	if strings.Contains(questionLower, "how") && (strings.Contains(questionLower, "work") || strings.Contains(questionLower, "function")) {
+		patterns = append(patterns, "process", "handle", "manage", "execute", "perform", "operation")
+	}
+
+	if strings.Contains(questionLower, "what") && (strings.Contains(questionLower, "do") || strings.Contains(questionLower, "does")) {
+		patterns = append(patterns, "handler", "processor", "manager", "controller", "service", "worker")
+	}
+
+	seen := make(map[string]bool)
+	uniquePatterns := []string{}
+	for _, pattern := range patterns {
+		if !seen[pattern] {
+			uniquePatterns = append(uniquePatterns, pattern)
+			seen[pattern] = true
+		}
+	}
+
+	return uniquePatterns
+}
+
+func isBroadOverviewQuestion(questionLower string) bool {
+	broadIndicators := []string{
+		"what does the application do",
+		"what the application does",
+		"what does this do",
+		"what this does",
+		"main idea",
+		"main purpose",
+		"main functions",
+		"main features",
+		"overview",
+		"purpose of",
+		"what is this",
+		"how does this work",
+		"what are the main",
+	}
+
+	for _, indicator := range broadIndicators {
+		if strings.Contains(questionLower, indicator) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func contains(slice []string, item string) bool {
+	for _, s := range slice {
+		if s == item {
+			return true
+		}
+	}
+	return false
 }
 
 func init() {

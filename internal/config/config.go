@@ -27,24 +27,24 @@ type ProjectConfig struct {
 
 // IndexingConfig holds indexing-specific configuration
 type IndexingConfig struct {
-	BatchSize   int      `mapstructure:"batch_size"`
-	MaxFileSize int64    `mapstructure:"max_file_size"`
-	Languages   []string `mapstructure:"languages"`
-	Workers     int      `mapstructure:"workers"`
+	BatchSize   int                `mapstructure:"batch_size"`
+	MaxFileSize int64              `mapstructure:"max_file_size"`
+	Languages   []string           `mapstructure:"languages"`
+	Workers     int                `mapstructure:"workers"`
 	Mapping     IndexMappingConfig `mapstructure:"mapping"`
 }
 
 // IndexMappingConfig holds the configuration for the Bleve index mapping.
 type IndexMappingConfig struct {
-	DefaultAnalyzer      string `mapstructure:"default_analyzer"`
-	ContentFieldAnalyzer string `mapstructure:"content_field_analyzer"`
+	DefaultAnalyzer       string `mapstructure:"default_analyzer"`
+	ContentFieldAnalyzer  string `mapstructure:"content_field_analyzer"`
 	FuncNameFieldAnalyzer string `mapstructure:"func_name_field_analyzer"`
-	LangFieldAnalyzer    string `mapstructure:"lang_field_analyzer"`
-	ContentFieldName     string `mapstructure:"content_field_name"`
-	FuncNameFieldName    string `mapstructure:"func_name_field_name"`
-	LangFieldName        string `mapstructure:"lang_field_name"`
-	EmbeddingFieldName   string `mapstructure:"embedding_field_name"`
-	CodeChunkDocName     string `mapstructure:"code_chunk_doc_name"`
+	LangFieldAnalyzer     string `mapstructure:"lang_field_analyzer"`
+	ContentFieldName      string `mapstructure:"content_field_name"`
+	FuncNameFieldName     string `mapstructure:"func_name_field_name"`
+	LangFieldName         string `mapstructure:"lang_field_name"`
+	EmbeddingFieldName    string `mapstructure:"embedding_field_name"`
+	CodeChunkDocName      string `mapstructure:"code_chunk_doc_name"`
 }
 
 // SearchConfig holds search-specific configuration
@@ -52,7 +52,7 @@ type SearchConfig struct {
 	MaxResults          int     `mapstructure:"max_results"`
 	SimilarityThreshold float64 `mapstructure:"similarity_threshold"`
 	ContextWindow       int     `mapstructure:"context_window"`
-	IncludeLocations       bool `mapstructure:"include_locations"`
+	IncludeLocations    bool    `mapstructure:"include_locations"`
 	// AI Context Search Configuration
 	MaxContextChunks   int     `mapstructure:"max_context_chunks"`
 	FullQueryLimit     int     `mapstructure:"full_query_limit"`
@@ -116,15 +116,23 @@ type LoggingConfig struct {
 // For example: CENTIPEDE_AI_API_KEY sets ai.api_key
 //
 // Special handling for GEMINI_API_KEY for backward compatibility.
+//
+// Configuration files are always loaded from the Centipede project directory,
+// while data paths are resolved relative to the current working directory.
 func Load() (*Config, error) {
 	var config Config
 
 	setDefaults()
 	setupEnvironmentVariables()
 
+	execDir, err := getExecutableDir()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get executable directory: %w", err)
+	}
+
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
-	viper.AddConfigPath(".")
+	viper.AddConfigPath(execDir)
 	viper.AddConfigPath("$HOME/.config/centipede")
 
 	if err := viper.ReadInConfig(); err != nil {
@@ -135,6 +143,10 @@ func Load() (*Config, error) {
 
 	if err := viper.Unmarshal(&config); err != nil {
 		return nil, fmt.Errorf("error unmarshaling config: %w", err)
+	}
+
+	if err := resolveDataPaths(&config); err != nil {
+		return nil, fmt.Errorf("failed to resolve data paths: %w", err)
 	}
 
 	if err := validate(&config); err != nil {
@@ -256,4 +268,44 @@ func validate(config *Config) error {
 
 func ensureDir(path string) error {
 	return os.MkdirAll(path, 0755)
+}
+
+func getExecutableDir() (string, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("failed to get executable path: %w", err)
+	}
+
+	realExecutable, err := filepath.EvalSymlinks(executable)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve symlinks: %w", err)
+	}
+
+	execDir := filepath.Dir(realExecutable)
+
+	if filepath.Base(execDir) == "build" {
+		return filepath.Dir(execDir), nil
+	}
+
+	return execDir, nil
+}
+func resolveDataPaths(config *Config) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to get current working directory: %w", err)
+	}
+
+	if !filepath.IsAbs(config.Storage.DBPath) {
+		config.Storage.DBPath = filepath.Join(cwd, config.Storage.DBPath)
+	}
+
+	if !filepath.IsAbs(config.Storage.IndexPath) {
+		config.Storage.IndexPath = filepath.Join(cwd, config.Storage.IndexPath)
+	}
+
+	if !filepath.IsAbs(config.Project.RootPath) {
+		config.Project.RootPath = filepath.Join(cwd, config.Project.RootPath)
+	}
+
+	return nil
 }

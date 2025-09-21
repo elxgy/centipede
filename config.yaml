@@ -39,19 +39,20 @@ search:
   similarity_threshold: 0.7
   context_window: 10
   include_locations: false
-  max_context_chunks: 8        # Maximum chunks to send to AI
-  full_query_limit: 10         # Max results from full question search
-  full_query_threshold: 0.15   # Minimum score for full question results
-  keyword_limit: 5             # Max results from keyword search
-  keyword_threshold: 0.1       # Minimum score for keyword results
-  keyword_min_length: 4        # Minimum keyword length to search
-  max_keywords: 4              # Maximum keywords to extract
-  fallback_limit: 2            # Max results from fallback search
-  fallback_threshold: 0.1      # Minimum score for fallback results
+  max_context_chunks: 12        # Increased for better broad question coverage
+  full_query_limit: 12         # Increased for broader search
+  full_query_threshold: 0.1    # Lowered threshold for broader matching  
+  keyword_limit: 8             # Increased for more keyword results
+  keyword_threshold: 0.08      # Lowered for broader matching
+  keyword_min_length: 3        # Reduced minimum length for broader keywords
+  max_keywords: 6              # Increased keyword count
+  fallback_limit: 4            # Increased fallback results 
+  fallback_threshold: 0.05     # Lowered for broader fallback matching
+  
   # Intelligent Search Configuration
-  phrase_search_threshold: 0.2  # Threshold for exact phrase matches (was 0.3)
-  term_search_threshold: 0.1    # Threshold for individual term matches (was 0.15)
-  fuzzy_search_threshold: 0.05  # Threshold for fuzzy/partial matches
+  phrase_search_threshold: 0.15 # Lowered for broader phrase matching
+  term_search_threshold: 0.08   # Lowered for broader term matching
+  fuzzy_search_threshold: 0.03  # Lowered for broader fuzzy matching
   phrase_base_score: 0.8        # Base score for phrase matches
   term_base_score: 0.4          # Base score for term matches
   partial_base_score: 0.2       # Base score for partial matches
@@ -60,24 +61,25 @@ search:
   frequency_boost: 0.1          # Score boost per additional occurrence
   existing_result_boost: 0.1    # Score boost for terms in existing results
   term_min_length: 3            # Minimum length for search terms
-  min_results_for_fuzzy: 3      # Minimum results before enabling fuzzy search (was 5)
-  max_final_results: 8          # Maximum final results to return (was 5)
-  min_score_threshold: 0.1      # Minimum score to include in results (was 0.2)
+  min_results_for_fuzzy: 2      # Lowered threshold for fuzzy search activation
+  max_final_results: 12         # Increased final results for broad questions
+  min_score_threshold: 0.05     # Lowered minimum score threshold
+
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 3         # Maximum called functions to include
-  called_function_depth: 1        # Depth of function call chain to follow  
-  max_total_context_chunks: 8     # Maximum total chunks (primary + called)
+  max_called_functions: 12     # Increased called functions for better context
+  called_function_depth: 2      # Depth of function call chain to follow  
+  max_total_context_chunks: 15    # Increased total chunks for comprehensive context
 
 ai:
-  model: "gemini-2.5-flash"
+  model: "gemini-2.5-flash-lite"
   max_tokens: 8000
   temperature: 0.1
   thinking_budget: 0
 
 storage:
-  db_path: "./data/centipede.db"
-  index_path: "./data/index"
+  db_path: "data/centipede.db"
+  index_path: "data/index"
 
 logging:
   level: "info"
