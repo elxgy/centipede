@@ -96,15 +96,25 @@ The **only required configuration** is your Gemini API key, which must be set in
 # Required: Your Gemini API key
 GEMINI_API_KEY=your_actual_api_key_here
 
-```bash
 # Optional: Override any config setting with CENTIPEDE_ prefix
+CENTIPEDE_AI_MODEL="gemini-2.5-flash-lite"
+CENTIPEDE_AI_MAX_TOKENS=8000
+CENTIPEDE_AI_TEMPERATURE=0.1
 CENTIPEDE_AI_THINKING_BUDGET=0
-CENTIPEDE_LOGGING_LEVEL=debug
-CENTIPEDE_INDEXING_WORKERS=8
-# Advanced search configuration (see docs/SEARCH.md for full list)
-CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5
-CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
-```
+
+CENTIPEDE_LOGGING_LEVEL=info
+CENTIPEDE_LOGGING_FORMAT=text
+
+CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=5
+CENTIPEDE_SEARCH_FULL_QUERY_LIMIT=8
+CENTIPEDE_SEARCH_FULL_QUERY_THRESHOLD=0.2
+CENTIPEDE_SEARCH_KEYWORD_LIMIT=3
+CENTIPEDE_SEARCH_KEYWORD_THRESHOLD=0.15
+CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=4
+CENTIPEDE_SEARCH_MAX_KEYWORDS=4
+CENTIPEDE_SEARCH_FALLBACK_LIMIT=2
+CENTIPEDE_SEARCH_FALLBACK_THRESHOLD=0.1
+
 ```
 
 ### Configuration File (config.yaml)
@@ -117,49 +127,89 @@ project:
   root_path: "."
   exclude_patterns:
     - "vendor/*"
+    - "*.test"
     - ".git/*"
-    - "__pycache__/*"
     - "node_modules/*"
+    - "__pycache__/*"
+    - "*.pyc"
+    - ".pytest_cache/*"
+    - "*.so"
+    - "*.dll"
+    - "*.exe"
+    - "build/*"
+    - "dist/*"
+    - ".venv/*"
+    - "venv/*"
 
-# Indexing settings
 indexing:
+  batch_size: 100
+  max_file_size: 1048576 
   languages:
     - go
     - python
-  batch_size: 100
   workers: 4
-  max_file_size: 1048576  # 1MB
+  mapping:
+    default_analyzer: "en"
+    content_field_analyzer: "en"
+    func_name_field_analyzer: "keyword"
+    lang_field_analyzer: "keyword"
+    content_field_name: "content"
+    func_name_field_name: "funcname"
+    lang_field_name: "language"
+    embedding_field_name: "embedding"
+    code_chunk_doc_name: "CodeChunk"
 
-# Search settings
 search:
   max_results: 15
-  similarity_threshold: 0.8
+  similarity_threshold: 0.7
   context_window: 10
-  # Advanced Search Intelligence (see docs/SEARCH.md for details)
-  max_final_results: 3           # Maximum final results to return
-  min_score_threshold: 0.2       # Minimum score to include results
-  phrase_search_threshold: 0.3   # Threshold for exact phrase matches
-  term_search_threshold: 0.15    # Threshold for individual term matches
-  fuzzy_search_threshold: 0.05   # Threshold for fuzzy/partial matches
-  term_min_length: 3             # Minimum length for search terms
-  min_results_for_fuzzy: 5       # Minimum results before enabling fuzzy search
+  include_locations: false
+  max_context_chunks: 12        # Increased for better broad question coverage
+  full_query_limit: 12         # Increased for broader search
+  full_query_threshold: 0.1    # Lowered threshold for broader matching  
+  keyword_limit: 8             # Increased for more keyword results
+  keyword_threshold: 0.08      # Lowered for broader matching
+  keyword_min_length: 3        # Reduced minimum length for broader keywords
+  max_keywords: 6              # Increased keyword count
+  fallback_limit: 4            # Increased fallback results 
+  fallback_threshold: 0.05     # Lowered for broader fallback matching
+  
+  # Intelligent Search Configuration
+  phrase_search_threshold: 0.15 # Lowered for broader phrase matching
+  term_search_threshold: 0.08   # Lowered for broader term matching
+  fuzzy_search_threshold: 0.03  # Lowered for broader fuzzy matching
+  phrase_base_score: 0.8        # Base score for phrase matches
+  term_base_score: 0.4          # Base score for term matches
+  partial_base_score: 0.2       # Base score for partial matches
+  function_name_boost: 0.2      # Score boost for function name matches
+  exact_word_boost: 0.2         # Score boost for exact word matches
+  frequency_boost: 0.1          # Score boost per additional occurrence
+  existing_result_boost: 0.1    # Score boost for terms in existing results
+  term_min_length: 3            # Minimum length for search terms
+  min_results_for_fuzzy: 2      # Lowered threshold for fuzzy search activation
+  max_final_results: 12         # Increased final results for broad questions
+  min_score_threshold: 0.05     # Lowered minimum score threshold
 
-# AI settings (no API key here!)
+  # Context Enhancement Configuration
+  include_called_functions: true  # Include functions called by primary results
+  max_called_functions: 12     # Increased called functions for better context
+  called_function_depth: 2      # Depth of function call chain to follow  
+  max_total_context_chunks: 15    # Increased total chunks for comprehensive context
+
 ai:
-  model: "gemini-2.5-flash"
-  max_tokens: 32000
+  model: "gemini-2.5-flash-lite"
+  max_tokens: 8000
   temperature: 0.1
-  thinking_budget: 0  # 0=disabled, >0=enabled for thinking
+  thinking_budget: 0
 
-# Storage settings
 storage:
-  db_path: "./data/centipede.db"
-  index_path: "./data/index"
+  db_path: "data/centipede.db"
+  index_path: "data/index"
 
-# Logging settings
 logging:
   level: "info"
   format: "text"
+  file: ""
 ```
 
 ### Configuration Priority Examples
@@ -187,7 +237,7 @@ Additional languages can be added by implementing the parser interface in `inter
 1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers
 2. **Storage**: Code chunks are stored in SQLite with metadata and indexed using Bleve for fast search
 3. **Incremental Updates**: Only changed files are reprocessed, with automatic cleanup of deleted files
-4. **Intelligent Search**: Multi-strategy search with weighted scoring provides relevant code chunks for queries
+4. **Intelligent Search**: Multi-strategy search with semantic analysis and weighted scoring provides relevant code chunks for queries. Uses NLP-based pattern detection to understand question intent and dynamically generate search terms.
 5. **AI Context**: Search results are used to provide context to Gemini 2.5 Flash for accurate explanations
 
 The search system uses sophisticated algorithms to ensure high-quality results. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
@@ -280,7 +330,7 @@ make clean
 
 ```
 centipede/
-├── cmd/centipede/          # CLI application entry point
+├── cmd/                    # CLI application entry point
 ├── internal/               # Private application code
 │   ├── ai/                 # Gemini API integration
 │   ├── config/             # Configuration management
@@ -315,27 +365,6 @@ To add support for a new programming language:
 - **Local Storage**: All indexed data stays local in SQLite database
 - **No Data Transmission**: Only search queries and context are sent to Gemini API, not your entire codebase
 - **Rate Limiting**: Built-in respect for API rate limits
-
-## Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature-name`
-3. Make your changes and add tests
-4. Ensure tests pass: `make test`
-5. Ensure code builds: `make build`
-6. Update documentation if needed
-7. Commit your changes: `git commit -am 'Add feature'`
-8. Push to the branch: `git push origin feature-name`
-9. Submit a pull request
-
-### Development Guidelines
-
-- Follow Go best practices and `gofmt` formatting
-- Add tests for new functionality
-- Update documentation for user-facing changes
-- Ensure configuration changes are reflected in both `config.yaml` and `.env.example`
 
 ## License
 

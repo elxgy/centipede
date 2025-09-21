@@ -132,6 +132,14 @@
 - [x] Configuration documentation covering 25+ new parameters
 - [x] Search system architecture documentation with scoring explanations
 
+#### Phase 9: Intelligent Pattern Detection ✅ COMPLETE
+- [x] NLP-based question intent classification replacing hardcoded patterns
+- [x] QuestionIntent struct with semantic analysis capabilities
+- [x] Dynamic search term generation using domain knowledge
+- [x] Intelligent common word detection replacing hardcoded stopwords
+- [x] Linguistic pattern analysis for question understanding
+- [x] Technical term extraction with domain-aware filtering
+
 ### Advanced AI Search Strategy
 
 The `ask` command uses a sophisticated 3-layer search strategy to find relevant code context:
@@ -141,12 +149,19 @@ The `ask` command uses a sophisticated 3-layer search strategy to find relevant 
 - Effective when questions directly match code terminology
 
 **Strategy 2: Keyword Extraction & Search**
-- Intelligently extracts meaningful keywords from questions
-- Filters out stop words ("what", "is", "the", "how", etc.)
+- Intelligently extracts meaningful keywords from questions using semantic analysis
+- Uses NLP-based common word detection instead of hardcoded stopwords
 - Searches each keyword individually and combines results
 - Adapts to different question phrasings and technical terms
 
-**Strategy 3: Fallback Pattern Search**
+**Strategy 3: Intelligent Pattern Detection**
+- Uses semantic analysis with QuestionIntent classification for broad questions
+- Analyzes question intent (overview, functionality, architecture, entry_point, etc.)
+- Dynamically generates search terms based on linguistic patterns and domain knowledge
+- Extracts technical terms using domain-aware filtering
+- Replaces hardcoded patterns with intelligent NLP-based understanding
+
+**Strategy 4: Fallback Pattern Search**
 - Uses common programming patterns if no specific results found
 - Searches terms like "main", "init", "create", "start", "run", "execute"
 - Prevents empty responses and provides relevant starting points

@@ -450,7 +450,6 @@ func generateSemanticSearchTerms(intent QuestionIntent, question string) []strin
 		searchTerms = append(searchTerms, "function", "method", "type", "struct", "interface")
 	}
 
-	// Remove duplicates
 	return removeDuplicates(searchTerms)
 }
 
