@@ -1,20 +1,30 @@
 project:
   root_path: "."
   exclude_patterns:
-    - "vendor/*"
+    - "vendor/**"
     - "*.test"
-    - ".git/*"
-    - "node_modules/*"
-    - "__pycache__/*"
+    - ".git/**"
+    - "node_modules/**"
+    - "__pycache__/**"
     - "*.pyc"
-    - ".pytest_cache/*"
+    - ".pytest_cache/**"
     - "*.so"
     - "*.dll"
     - "*.exe"
-    - "build/*"
-    - "dist/*"
-    - ".venv/*"
-    - "venv/*"
+    - "build/**"
+    - "dist/**"
+    - ".venv/**"
+    - "venv/**"
+    - "env/**"
+    - ".env/**"
+    - "virtualenv/**"
+    - ".virtualenv/**"
+    - "**/site-packages/**"
+    - ".tox/**"
+    - ".coverage/**"
+    - "*.egg-info/**"
+    - "**/lib64/**"
+    - "**/lib/**"
 
 indexing:
   batch_size: 100
@@ -61,15 +71,15 @@ search:
   frequency_boost: 0.1          # Score boost per additional occurrence
   existing_result_boost: 0.1    # Score boost for terms in existing results
   term_min_length: 3            # Minimum length for search terms
-  min_results_for_fuzzy: 2      # Lowered threshold for fuzzy search activation
-  max_final_results: 12         # Increased final results for broad questions
-  min_score_threshold: 0.05     # Lowered minimum score threshold
+  min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
+  max_final_results: 8         # Increased final results for broad questions
+  min_score_threshold: 0.4    # Lowered minimum score threshold
 
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 12     # Increased called functions for better context
+  max_called_functions: 10     # Increased called functions for better context
   called_function_depth: 2      # Depth of function call chain to follow  
-  max_total_context_chunks: 15    # Increased total chunks for comprehensive context
+  max_total_context_chunks: 10    # Increased total chunks for comprehensive context
 
 ai:
   model: "gemini-2.5-flash-lite"
