@@ -150,22 +150,20 @@ func buildPromptWithCalledFunctions(question string, primaryChunks []*types.Code
 }
 
 func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig) ([]*types.CodeChunk, error) {
-	searchCfg := askConfigToSearchConfig(askCfg)
-
-	searchResults, err := performIntelligentSearch(idx, store, question, searchCfg)
+	searchResults, err := performAskSearch(idx, store, question, askCfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to perform intelligent search: %w", err)
+		return nil, fmt.Errorf("failed to perform ask search: %w", err)
 	}
 
 	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
-		expandedResults, err := performExpandedSemanticSearch(idx, store, question, searchCfg, askCfg.SemanticExpansionLimit, askCfg.SemanticScorePenalty)
+		expandedResults, err := performExpandedSemanticSearch(idx, store, question, askCfg)
 		if err == nil {
 			searchResults = mergeSearchResults(searchResults, expandedResults)
 		}
 	}
 
 	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
-		overviewResults, err := performArchitecturalSearch(idx, store, searchCfg, askCfg.ArchitecturalSearchLimit, askCfg.ArchitecturalScoreBoost)
+		overviewResults, err := performArchitecturalSearch(idx, store, askCfg)
 		if err == nil {
 			searchResults = mergeSearchResults(searchResults, overviewResults)
 		}
@@ -179,40 +177,255 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 	return contextChunks, nil
 }
 
-func askConfigToSearchConfig(askCfg config.AskConfig) config.SearchConfig {
-	return config.SearchConfig{
-		MaxResults:             askCfg.MaxResults,
-		MaxFinalResults:        askCfg.MaxFinalResults,
-		MaxContextChunks:       askCfg.MaxContextChunks,
-		MinScoreThreshold:      askCfg.MinScoreThreshold,
-		PhraseSearchThreshold:  askCfg.PhraseSearchThreshold,
-		TermSearchThreshold:    askCfg.TermSearchThreshold,
-		FuzzySearchThreshold:   askCfg.FuzzySearchThreshold,
-		MinResultsForFuzzy:     askCfg.MinResultsForFuzzy,
-		FunctionNameBoost:      askCfg.FunctionNameBoost,
-		IncludeCalledFunctions: askCfg.IncludeCalledFunctions,
-		MaxCalledFunctions:     askCfg.MaxCalledFunctions,
-		MaxTotalContextChunks:  askCfg.MaxTotalContextChunks,
-		SimilarityThreshold: 0.7,
-		ContextWindow:       10,
-		IncludeLocations:    false,
-		FullQueryLimit:      askCfg.MaxResults / 3,
-		FullQueryThreshold:  askCfg.MinScoreThreshold,
-		KeywordLimit:        askCfg.MaxResults / 6,
-		KeywordThreshold:    askCfg.MinScoreThreshold,
-		KeywordMinLength:    3,
-		MaxKeywords:         6,
-		FallbackLimit:       askCfg.MaxResults / 10,
-		FallbackThreshold:   askCfg.MinScoreThreshold * 0.5,
-		PhraseBaseScore:     0.8,
-		TermBaseScore:       0.4,
-		PartialBaseScore:    0.2,
-		ExactWordBoost:      0.2,
-		FrequencyBoost:      0.1,
-		ExistingResultBoost: 0.1,
-		TermMinLength:       3,
-		CalledFunctionDepth: 2,
+func performAskSearch(idx indexer.Indexer, store storage.Storage, query string, askCfg config.AskConfig) ([]*SearchResult, error) {
+	queryLower := strings.ToLower(query)
+	queryTerms := strings.Fields(queryLower)
+	allResults := make(map[string]*SearchResult)
+
+	results1, err := performAskPhraseSearch(idx, store, query, queryLower, queryTerms, askCfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to perform phrase search: %w", err)
 	}
+	mergeResults(allResults, results1)
+
+	results2, err := performAskTermSearch(idx, store, queryLower, queryTerms, askCfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to perform term search: %w", err)
+	}
+	mergeResults(allResults, results2)
+
+	if len(allResults) < askCfg.MinResultsForFuzzy {
+		results3, err := performAskFuzzySearch(idx, store, query, queryLower, queryTerms, askCfg)
+		if err == nil {
+			mergeResults(allResults, results3)
+		}
+	}
+
+	var results []*SearchResult
+	for _, result := range allResults {
+		if result.Score >= askCfg.MinScoreThreshold {
+			results = append(results, result)
+		}
+	}
+
+	normalizeScores(results)
+
+	for i := 0; i < len(results)-1; i++ {
+		for j := i + 1; j < len(results); j++ {
+			if results[i].Score < results[j].Score {
+				results[i], results[j] = results[j], results[i]
+			}
+		}
+	}
+
+	if len(results) > askCfg.MaxFinalResults {
+		results = results[:askCfg.MaxFinalResults]
+	}
+
+	return results, nil
+}
+
+func performAskPhraseSearch(idx indexer.Indexer, store storage.Storage, query, queryLower string, queryTerms []string, askCfg config.AskConfig) (map[string]*SearchResult, error) {
+	results := make(map[string]*SearchResult)
+
+	ids, err := idx.SearchWithLimit(query, askCfg.MaxResults, askCfg.PhraseSearchThreshold)
+	if err != nil {
+		return results, err
+	}
+
+	chunks, err := store.GetChunksByIDs(ids)
+	if err != nil {
+		return results, err
+	}
+
+	for _, chunk := range chunks {
+		score := calculateAskScore(chunk, query, queryLower, queryTerms, askCfg, true)
+		reason := buildAskReasonString(chunk, queryLower, queryTerms, true)
+
+		results[chunk.ID] = &SearchResult{
+			Chunk:  chunk,
+			Score:  score,
+			Reason: reason,
+		}
+	}
+
+	return results, nil
+}
+
+func performAskTermSearch(idx indexer.Indexer, store storage.Storage, queryLower string, queryTerms []string, askCfg config.AskConfig) (map[string]*SearchResult, error) {
+	results := make(map[string]*SearchResult)
+
+	for _, term := range queryTerms {
+		if len(term) < 3 {
+			continue
+		}
+
+		ids, err := idx.SearchWithLimit(term, askCfg.MaxResults/2, askCfg.TermSearchThreshold)
+		if err != nil {
+			logrus.Debugf("Search failed for term '%s': %v", term, err)
+			continue
+		}
+
+		chunks, err := store.GetChunksByIDs(ids)
+		if err != nil {
+			continue
+		}
+
+		for _, chunk := range chunks {
+			if _, exists := results[chunk.ID]; !exists {
+				score := calculateAskScore(chunk, "", queryLower, queryTerms, askCfg, false)
+				reason := buildAskReasonString(chunk, queryLower, queryTerms, false)
+
+				results[chunk.ID] = &SearchResult{
+					Chunk:  chunk,
+					Score:  score,
+					Reason: reason,
+				}
+			}
+		}
+	}
+
+	return results, nil
+}
+
+func performAskFuzzySearch(idx indexer.Indexer, store storage.Storage, query, queryLower string, queryTerms []string, askCfg config.AskConfig) (map[string]*SearchResult, error) {
+	results := make(map[string]*SearchResult)
+
+	ids, err := idx.SearchWithLimit(query, askCfg.MaxResults, askCfg.FuzzySearchThreshold)
+	if err != nil {
+		return results, err
+	}
+
+	chunks, err := store.GetChunksByIDs(ids)
+	if err != nil {
+		return results, err
+	}
+
+	for _, chunk := range chunks {
+		chunkText := strings.ToLower(chunk.Content + " " + chunk.FuncName)
+		hasMatch := false
+		for _, term := range queryTerms {
+			if len(term) >= 3 && strings.Contains(chunkText, term) {
+				hasMatch = true
+				break
+			}
+		}
+
+		if hasMatch {
+			score := calculateAskScore(chunk, query, queryLower, queryTerms, askCfg, false)
+			score *= 0.7
+			reason := "fuzzy match"
+
+			results[chunk.ID] = &SearchResult{
+				Chunk:  chunk,
+				Score:  score,
+				Reason: reason,
+			}
+		}
+	}
+
+	return results, nil
+}
+
+func calculateAskScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, askCfg config.AskConfig, isPhraseMatch bool) float64 {
+	chunkContent := strings.ToLower(chunk.Content)
+	chunkFuncName := strings.ToLower(chunk.FuncName)
+	chunkFullText := chunkContent + " " + chunkFuncName
+
+	score := 0.0
+
+	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
+		score += askCfg.FunctionNameBoost
+	}
+
+	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
+		score += 0.4
+	}
+
+	validTerms := 0
+	foundTerms := 0
+	for _, term := range queryTerms {
+		if len(term) >= 3 {
+			validTerms++
+			if strings.Contains(chunkFullText, term) {
+				foundTerms++
+			}
+		}
+	}
+
+	if validTerms > 0 {
+		queryCoverage := float64(foundTerms) / float64(validTerms)
+		score += queryCoverage * 0.3
+	}
+
+	exactMatches := 0
+	for _, term := range queryTerms {
+		if len(term) >= 3 && isExactWordMatch(chunkFullText, term) {
+			exactMatches++
+		}
+	}
+
+	if len(queryTerms) > 0 {
+		exactScore := float64(exactMatches) / float64(len(queryTerms))
+		score += exactScore * 0.2
+	}
+
+	termFreq := 0
+	for _, term := range queryTerms {
+		if len(term) >= 3 {
+			termFreq += strings.Count(chunkFullText, term)
+		}
+	}
+
+	if termFreq > 0 {
+		freqScore := float64(termFreq) / 10.0
+		if freqScore > 1.0 {
+			freqScore = 1.0
+		}
+		score += freqScore * 0.1
+	}
+
+	if score > 1.0 {
+		score = 1.0
+	}
+
+	return score
+}
+
+func buildAskReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []string, isPhraseMatch bool) string {
+	var reasons []string
+
+	chunkFuncName := strings.ToLower(chunk.FuncName)
+	chunkFullText := strings.ToLower(chunk.Content + " " + chunkFuncName)
+
+	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
+		reasons = append(reasons, "function name match")
+	}
+
+	if isPhraseMatch && strings.Contains(chunkFullText, queryLower) {
+		reasons = append(reasons, "exact phrase")
+	}
+
+	exactMatches := 0
+	for _, term := range queryTerms {
+		if len(term) >= 3 && isExactWordMatch(chunkFullText, term) {
+			exactMatches++
+		}
+	}
+
+	if exactMatches > 0 {
+		if exactMatches == 1 {
+			reasons = append(reasons, "exact word match")
+		} else {
+			reasons = append(reasons, fmt.Sprintf("%d exact words", exactMatches))
+		}
+	}
+
+	if len(reasons) == 0 {
+		reasons = append(reasons, "partial match")
+	}
+
+	return strings.Join(reasons, " + ")
 }
 
 func isArchitecturalQuestion(question string) bool {
@@ -233,23 +446,28 @@ func isArchitecturalQuestion(question string) bool {
 	return false
 }
 
-func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, searchCfg config.SearchConfig, expansionLimit int, scorePenalty float64) ([]*SearchResult, error) {
+func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig) ([]*SearchResult, error) {
 	allResults := make(map[string]*SearchResult)
 
 	semanticQueries := generateSemanticQueries(question)
 
 	for _, semanticQuery := range semanticQueries {
 		if len(semanticQuery) >= 3 {
-			semanticConfig := searchCfg
-			semanticConfig.MinScoreThreshold = searchCfg.MinScoreThreshold * 0.5
-			semanticConfig.MaxFinalResults = 5
-
-			results, err := performIntelligentSearch(idx, store, semanticQuery, semanticConfig)
+			ids, err := idx.SearchWithLimit(semanticQuery, askCfg.MaxResults/6, askCfg.MinScoreThreshold*0.5)
 			if err == nil {
-				for _, result := range results {
-					if existing, exists := allResults[result.Chunk.ID]; !exists || result.Score > existing.Score {
-						result.Score *= scorePenalty
-						allResults[result.Chunk.ID] = result
+				chunks, err := store.GetChunksByIDs(ids)
+				if err == nil {
+					for _, chunk := range chunks {
+						if existing, exists := allResults[chunk.ID]; !exists || existing.Score < askCfg.MinScoreThreshold {
+							score := calculateAskScore(chunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), askCfg, false)
+							score *= askCfg.SemanticScorePenalty
+
+							allResults[chunk.ID] = &SearchResult{
+								Chunk:  chunk,
+								Score:  score,
+								Reason: "semantic expansion",
+							}
+						}
 					}
 				}
 			}
@@ -272,14 +490,14 @@ func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, q
 		}
 	}
 
-	if len(results) > expansionLimit {
-		results = results[:expansionLimit]
+	if len(results) > askCfg.SemanticExpansionLimit {
+		results = results[:askCfg.SemanticExpansionLimit]
 	}
 
 	return results, nil
 }
 
-func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, searchCfg config.SearchConfig, searchLimit int, scoreBoost float64) ([]*SearchResult, error) {
+func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, askCfg config.AskConfig) ([]*SearchResult, error) {
 	keyTerms := []string{
 		"main", "init", "cmd", "root", "start", "begin", "launch",
 		"command", "cobra", "cli", "application", "program",
@@ -288,21 +506,26 @@ func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, sear
 	allResults := make(map[string]*SearchResult)
 
 	for _, term := range keyTerms {
-		archConfig := searchCfg
-		archConfig.MinScoreThreshold = 0.1
-		archConfig.MaxFinalResults = 3
-
-		results, err := performIntelligentSearch(idx, store, term, archConfig)
+		ids, err := idx.SearchWithLimit(term, askCfg.MaxResults/10, 0.1)
 		if err == nil {
-			for _, result := range results {
-				if strings.Contains(result.Chunk.FilePath, "/cmd/") ||
-					strings.Contains(result.Chunk.FilePath, "main.go") ||
-					strings.Contains(result.Chunk.FuncName, "main") {
-					result.Score *= scoreBoost
-				}
+			chunks, err := store.GetChunksByIDs(ids)
+			if err == nil {
+				for _, chunk := range chunks {
+					score := calculateAskScore(chunk, term, term, []string{term}, askCfg, false)
 
-				if existing, exists := allResults[result.Chunk.ID]; !exists || result.Score > existing.Score {
-					allResults[result.Chunk.ID] = result
+					if strings.Contains(chunk.FilePath, "/cmd/") ||
+						strings.Contains(chunk.FilePath, "main.go") ||
+						strings.Contains(chunk.FuncName, "main") {
+						score *= askCfg.ArchitecturalScoreBoost
+					}
+
+					if existing, exists := allResults[chunk.ID]; !exists || score > existing.Score {
+						allResults[chunk.ID] = &SearchResult{
+							Chunk:  chunk,
+							Score:  score,
+							Reason: "architectural pattern",
+						}
+					}
 				}
 			}
 		}
@@ -324,8 +547,8 @@ func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, sear
 		}
 	}
 
-	if len(results) > searchLimit {
-		results = results[:searchLimit]
+	if len(results) > askCfg.ArchitecturalSearchLimit {
+		results = results[:askCfg.ArchitecturalSearchLimit]
 	}
 
 	return results, nil
@@ -349,18 +572,18 @@ func generateSemanticQueries(question string) []string {
 		"logging":        {"log", "debug", "trace", "monitor", "record"},
 		"startup":        {"init", "main", "start", "boot", "launch", "begin"},
 		"process":        {"handle", "execute", "run", "perform", "manage"},
-		"entry":        {"main", "start", "init", "begin", "launch", "boot", "entry"},
-		"point":        {"main", "start", "init", "entry", "begin"},
-		"application":  {"app", "program", "tool", "service", "system", "cmd"},
-		"program":      {"application", "app", "tool", "service", "main", "cmd"},
-		"tool":         {"application", "app", "program", "utility", "cmd"},
-		"does":         {"function", "purpose", "work", "operate", "do"},
-		"purpose":      {"function", "goal", "objective", "use", "does"},
-		"overview":     {"summary", "description", "about", "what", "purpose"},
-		"architecture": {"structure", "design", "organization", "layout", "pattern"},
-		"structure":    {"architecture", "organization", "design", "layout"},
-		"workflow":     {"flow", "process", "steps", "procedure", "sequence"},
-		"components":   {"parts", "modules", "pieces", "elements", "sections"},
+		"entry":          {"main", "start", "init", "begin", "launch", "boot", "entry"},
+		"point":          {"main", "start", "init", "entry", "begin"},
+		"application":    {"app", "program", "tool", "service", "system", "cmd"},
+		"program":        {"application", "app", "tool", "service", "main", "cmd"},
+		"tool":           {"application", "app", "program", "utility", "cmd"},
+		"does":           {"function", "purpose", "work", "operate", "do"},
+		"purpose":        {"function", "goal", "objective", "use", "does"},
+		"overview":       {"summary", "description", "about", "what", "purpose"},
+		"architecture":   {"structure", "design", "organization", "layout", "pattern"},
+		"structure":      {"architecture", "organization", "design", "layout"},
+		"workflow":       {"flow", "process", "steps", "procedure", "sequence"},
+		"components":     {"parts", "modules", "pieces", "elements", "sections"},
 	}
 
 	broadQuestionPatterns := map[string][]string{
