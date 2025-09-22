@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 
@@ -15,21 +14,9 @@ import (
 )
 
 type SearchResult struct {
-	Chunk        *types.CodeChunk
-	Score        float64
-	Reason       string
-	MatchDetails MatchDetails
-}
-
-type MatchDetails struct {
-	TotalScore        float64
-	FunctionNameMatch bool
-	ExactPhraseMatch  bool
-	ExactWordMatches  int
-	PartialMatches    int
-	TermFrequency     int
-	QueryCoverage     float64
-	BleveScore        float64
+	Chunk  *types.CodeChunk
+	Score  float64
+	Reason string
 }
 
 var searchCmd = &cobra.Command{
@@ -131,15 +118,17 @@ func performPhraseSearch(idx indexer.Indexer, store storage.Storage, query, quer
 		return results, err
 	}
 
+	scoringCfg := SearchScoringConfig{searchCfg}
+
 	for _, chunk := range chunks {
-		score := calculateAdvancedScore(chunk, query, queryLower, queryTerms, searchCfg, true)
-		reason := buildReasonString(chunk, queryLower, queryTerms, true)
+		scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, scoringCfg, true)
+		finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", scoringCfg)
+		reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 
 		results[chunk.ID] = &SearchResult{
-			Chunk:        chunk,
-			Score:        score.TotalScore,
-			Reason:       reason,
-			MatchDetails: score,
+			Chunk:  chunk,
+			Score:  finalScore,
+			Reason: reason,
 		}
 	}
 
@@ -149,8 +138,10 @@ func performPhraseSearch(idx indexer.Indexer, store storage.Storage, query, quer
 func performTermSearch(idx indexer.Indexer, store storage.Storage, queryLower string, queryTerms []string, searchCfg config.SearchConfig) (map[string]*SearchResult, error) {
 	results := make(map[string]*SearchResult)
 
+	scoringCfg := SearchScoringConfig{searchCfg}
+
 	for _, term := range queryTerms {
-		if len(term) < searchCfg.TermMinLength {
+		if len(term) < 3 {
 			continue
 		}
 
@@ -167,14 +158,14 @@ func performTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 
 		for _, chunk := range chunks {
 			if _, exists := results[chunk.ID]; !exists {
-				score := calculateAdvancedScore(chunk, "", queryLower, queryTerms, searchCfg, false)
-				reason := buildReasonString(chunk, queryLower, queryTerms, false)
+				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, scoringCfg, false)
+				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", scoringCfg)
+				reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 
 				results[chunk.ID] = &SearchResult{
-					Chunk:        chunk,
-					Score:        score.TotalScore,
-					Reason:       reason,
-					MatchDetails: score,
+					Chunk:  chunk,
+					Score:  finalScore,
+					Reason: reason,
 				}
 			}
 		}
@@ -196,163 +187,32 @@ func performFuzzySearch(idx indexer.Indexer, store storage.Storage, query, query
 		return results, err
 	}
 
+	scoringCfg := SearchScoringConfig{searchCfg}
+
 	for _, chunk := range chunks {
 		chunkText := strings.ToLower(chunk.Content + " " + chunk.FuncName)
 		hasMatch := false
 		for _, term := range queryTerms {
-			if len(term) >= searchCfg.TermMinLength && strings.Contains(chunkText, term) {
+			if len(term) >= 3 && strings.Contains(chunkText, term) {
 				hasMatch = true
 				break
 			}
 		}
 
 		if hasMatch {
-			score := calculateAdvancedScore(chunk, query, queryLower, queryTerms, searchCfg, false)
-			score.TotalScore *= 0.7
+			scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, scoringCfg, false)
+			finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "fuzzy", scoringCfg)
 			reason := "fuzzy match"
 
 			results[chunk.ID] = &SearchResult{
-				Chunk:        chunk,
-				Score:        score.TotalScore,
-				Reason:       reason,
-				MatchDetails: score,
+				Chunk:  chunk,
+				Score:  finalScore,
+				Reason: reason,
 			}
 		}
 	}
 
 	return results, nil
-}
-
-func calculateAdvancedScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, searchCfg config.SearchConfig, isPhraseMatch bool) MatchDetails {
-	chunkContent := strings.ToLower(chunk.Content)
-	chunkFuncName := strings.ToLower(chunk.FuncName)
-	chunkFullText := chunkContent + " " + chunkFuncName
-
-	details := MatchDetails{}
-
-	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
-		details.FunctionNameMatch = true
-	}
-
-	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
-		details.ExactPhraseMatch = true
-	}
-
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			if isExactWordMatch(chunkFullText, term) {
-				details.ExactWordMatches++
-			} else if strings.Contains(chunkFullText, term) {
-				details.PartialMatches++
-			}
-		}
-	}
-
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			details.TermFrequency += strings.Count(chunkFullText, term)
-		}
-	}
-
-	validTerms := 0
-	foundTerms := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			validTerms++
-			if strings.Contains(chunkFullText, term) {
-				foundTerms++
-			}
-		}
-	}
-	if validTerms > 0 {
-		details.QueryCoverage = float64(foundTerms) / float64(validTerms)
-	}
-
-	score := 0.0
-
-	if details.FunctionNameMatch {
-		score += 0.40
-	}
-
-	if details.ExactPhraseMatch {
-		score += 0.25
-	}
-
-	score += details.QueryCoverage * 0.20
-
-	exactWordScore := math.Min(float64(details.ExactWordMatches)/float64(len(queryTerms)), 1.0)
-	score += exactWordScore * 0.10
-
-	frequencyScore := math.Min(float64(details.TermFrequency)/10.0, 1.0)
-	score += frequencyScore * 0.05
-
-	score = math.Min(score, 1.0)
-
-	details.TotalScore = score
-	return details
-}
-
-func isExactWordMatch(text, term string) bool {
-	return strings.Contains(text, " "+term+" ") ||
-		strings.HasPrefix(text, term+" ") ||
-		strings.HasSuffix(text, " "+term) ||
-		text == term
-}
-
-func containsAnyTerm(text string, terms []string) bool {
-	for _, term := range terms {
-		if len(term) >= 3 && strings.Contains(text, term) {
-			return true
-		}
-	}
-	return false
-}
-
-func buildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []string, isPhraseMatch bool) string {
-	var reasons []string
-
-	chunkFuncName := strings.ToLower(chunk.FuncName)
-	chunkFullText := strings.ToLower(chunk.Content + " " + chunkFuncName)
-
-	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
-		reasons = append(reasons, "function name match")
-	}
-
-	if isPhraseMatch && strings.Contains(chunkFullText, queryLower) {
-		reasons = append(reasons, "exact phrase")
-	}
-
-	exactMatches := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 && isExactWordMatch(chunkFullText, term) {
-			exactMatches++
-		}
-	}
-
-	if exactMatches > 0 {
-		if exactMatches == 1 {
-			reasons = append(reasons, "exact word match")
-		} else {
-			reasons = append(reasons, fmt.Sprintf("%d exact words", exactMatches))
-		}
-	}
-
-	termCount := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			termCount += strings.Count(chunkFullText, term)
-		}
-	}
-
-	if termCount > exactMatches {
-		reasons = append(reasons, fmt.Sprintf("%d term occurrences", termCount))
-	}
-
-	if len(reasons) == 0 {
-		reasons = append(reasons, "partial match")
-	}
-
-	return strings.Join(reasons, " + ")
 }
 
 func mergeResults(target map[string]*SearchResult, source map[string]*SearchResult) {
@@ -361,7 +221,6 @@ func mergeResults(target map[string]*SearchResult, source map[string]*SearchResu
 			if result.Score > existing.Score {
 				existing.Score = result.Score
 				existing.Reason = result.Reason
-				existing.MatchDetails = result.MatchDetails
 			} else {
 				if !strings.Contains(existing.Reason, result.Reason) {
 					existing.Reason += " + " + result.Reason
@@ -392,7 +251,11 @@ func normalizeScores(results []*SearchResult) {
 	if maxScore > 0 {
 		normalizationFactor := 1.0 / maxScore
 		for _, result := range results {
-			result.Score = math.Min(result.Score*normalizationFactor, 1.0)
+			normalizedScore := result.Score * normalizationFactor
+			if normalizedScore > 1.0 {
+				normalizedScore = 1.0
+			}
+			result.Score = normalizedScore
 		}
 	}
 }

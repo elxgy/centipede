@@ -81,6 +81,14 @@ search:
   called_function_depth: 2      # Depth of function call chain to follow  
   max_total_context_chunks: 10    # Increased total chunks for comprehensive context
 
+  # Search Type Scoring Adjustments (additive penalties/bonuses)
+  scoring_adjustments:
+    phrase_boost: 0.1           # Boost for exact phrase matches
+    term_baseline: 0.0          # Baseline for term searches
+    fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
+    semantic_penalty: -0.02     # Minimal penalty for semantic searches
+    architectural_boost: 0.15   # Higher boost for architectural patterns
+
 ask:
   # AI-optimized search configuration for broader context gathering
   max_results: 45                    # More initial results for comprehensive search
@@ -96,22 +104,30 @@ ask:
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
   semantic_expansion_limit: 6        # Max semantic queries per expansion
-  semantic_score_penalty: 0.8        # Score penalty for semantic expansion results
+  # semantic_score_penalty removed - now handled in scoring_adjustments
 
   # Architectural search for overview questions  
   enable_architectural_search: true  # Enable architectural pattern detection
   architectural_search_limit: 4      # Max architectural search results
-  architectural_score_boost: 1.3     # Score boost for architectural results
+  # architectural_score_boost removed - now handled in scoring_adjustments
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
   max_called_functions: 10           # More called functions for richer context
   max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
+  # Search Type Scoring Adjustments (additive penalties/bonuses)
+  scoring_adjustments:
+    phrase_boost: 0.1               # Boost for exact phrase matches
+    term_baseline: 0.0              # Baseline for term searches
+    fuzzy_penalty: -0.05            # Small penalty for fuzzy searches
+    semantic_penalty: -0.02         # Minimal penalty for semantic searches
+    architectural_boost: 0.15       # Higher boost for architectural patterns
+
 ai:
   model: "gemini-2.5-flash-lite"
   max_tokens: 8000
-  temperature: 0.1
+  temperature: 0.05
   thinking_budget: 0
 
 storage:

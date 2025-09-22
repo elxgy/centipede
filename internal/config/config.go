@@ -84,6 +84,8 @@ type SearchConfig struct {
 	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
 	CalledFunctionDepth    int  `mapstructure:"called_function_depth"`
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
+	// Search Type Scoring Adjustments
+	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
 }
 
 // AskConfig holds ask command specific configuration
@@ -98,21 +100,17 @@ type AskConfig struct {
 	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
 	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
 	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
-
 	// Semantic expansion for broader context
-	EnableSemanticExpansion bool    `mapstructure:"enable_semantic_expansion"`
-	SemanticExpansionLimit  int     `mapstructure:"semantic_expansion_limit"`
-	SemanticScorePenalty    float64 `mapstructure:"semantic_score_penalty"`
-
+	EnableSemanticExpansion bool `mapstructure:"enable_semantic_expansion"`
+	SemanticExpansionLimit  int  `mapstructure:"semantic_expansion_limit"`
 	// Architectural search for overview questions
-	EnableArchitecturalSearch bool    `mapstructure:"enable_architectural_search"`
-	ArchitecturalSearchLimit  int     `mapstructure:"architectural_search_limit"`
-	ArchitecturalScoreBoost   float64 `mapstructure:"architectural_score_boost"`
-
-	// Called functions configuration
+	EnableArchitecturalSearch bool `mapstructure:"enable_architectural_search"`
+	ArchitecturalSearchLimit  int  `mapstructure:"architectural_search_limit"`
 	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
 	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
+	// Search Type Scoring Adjustments
+	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
@@ -135,6 +133,15 @@ type LoggingConfig struct {
 	Level  string `mapstructure:"level"`
 	Format string `mapstructure:"format"`
 	File   string `mapstructure:"file"`
+}
+
+// ScoringAdjustments holds scoring adjustments for different search types
+type ScoringAdjustments struct {
+	PhraseBoost        float64 `mapstructure:"phrase_boost"`
+	TermBaseline       float64 `mapstructure:"term_baseline"`
+	FuzzyPenalty       float64 `mapstructure:"fuzzy_penalty"`
+	SemanticPenalty    float64 `mapstructure:"semantic_penalty"`
+	ArchitecturalBoost float64 `mapstructure:"architectural_boost"`
 }
 
 // Load loads configuration from file and environment variables with the following precedence:
@@ -246,6 +253,11 @@ func setDefaults() {
 	viper.SetDefault("search.max_called_functions", DefaultMaxCalledFunctions)
 	viper.SetDefault("search.called_function_depth", DefaultCalledFunctionDepth)
 	viper.SetDefault("search.max_total_context_chunks", DefaultMaxTotalContextChunks)
+	viper.SetDefault("search.scoring_adjustments.phrase_boost", DefaultSearchScoringPhraseBoost)
+	viper.SetDefault("search.scoring_adjustments.term_baseline", DefaultSearchScoringTermBaseline)
+	viper.SetDefault("search.scoring_adjustments.fuzzy_penalty", DefaultSearchScoringFuzzyPenalty)
+	viper.SetDefault("search.scoring_adjustments.semantic_penalty", DefaultSearchScoringSemanticPenalty)
+	viper.SetDefault("search.scoring_adjustments.architectural_boost", DefaultSearchScoringArchitecturalBoost)
 
 	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
 	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
@@ -258,13 +270,19 @@ func setDefaults() {
 	viper.SetDefault("ask.function_name_boost", DefaultAskFunctionNameBoost)
 	viper.SetDefault("ask.enable_semantic_expansion", DefaultAskEnableSemanticExpansion)
 	viper.SetDefault("ask.semantic_expansion_limit", DefaultAskSemanticExpansionLimit)
-	viper.SetDefault("ask.semantic_score_penalty", DefaultAskSemanticScorePenalty)
+	
 	viper.SetDefault("ask.enable_architectural_search", DefaultAskEnableArchitecturalSearch)
 	viper.SetDefault("ask.architectural_search_limit", DefaultAskArchitecturalSearchLimit)
-	viper.SetDefault("ask.architectural_score_boost", DefaultAskArchitecturalScoreBoost)
+
 	viper.SetDefault("ask.include_called_functions", DefaultAskIncludeCalledFunctions)
 	viper.SetDefault("ask.max_called_functions", DefaultAskMaxCalledFunctions)
 	viper.SetDefault("ask.max_total_context_chunks", DefaultAskMaxTotalContextChunks)
+
+	viper.SetDefault("ask.scoring_adjustments.phrase_boost", DefaultAskScoringPhraseBoost)
+	viper.SetDefault("ask.scoring_adjustments.term_baseline", DefaultAskScoringTermBaseline)
+	viper.SetDefault("ask.scoring_adjustments.fuzzy_penalty", DefaultAskScoringFuzzyPenalty)
+	viper.SetDefault("ask.scoring_adjustments.semantic_penalty", DefaultAskScoringSemanticPenalty)
+	viper.SetDefault("ask.scoring_adjustments.architectural_boost", DefaultAskScoringArchitecturalBoost)
 
 	viper.SetDefault("ai.model", DefaultModel)
 	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)

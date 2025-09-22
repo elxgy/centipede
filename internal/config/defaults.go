@@ -52,24 +52,38 @@ const (
 	DefaultMaxTotalContextChunks  = 8
 
 	// Default Ask Command settings
-	DefaultAskMaxResults                = 45
-	DefaultAskMaxFinalResults           = 12   
-	DefaultAskMaxContextChunks          = 36  
-	DefaultAskMinScoreThreshold         = 0.08 
-	DefaultAskPhraseSearchThreshold     = 0.18
-	DefaultAskTermSearchThreshold       = 0.09
-	DefaultAskFuzzySearchThreshold      = 0.03
-	DefaultAskMinResultsForFuzzy        = 2
-	DefaultAskFunctionNameBoost         = 0.3	
-	DefaultAskEnableSemanticExpansion   = true
-	DefaultAskSemanticExpansionLimit    = 6
-	DefaultAskSemanticScorePenalty      = 0.8 
+	DefaultAskMaxResults              = 45
+	DefaultAskMaxFinalResults         = 12
+	DefaultAskMaxContextChunks        = 36
+	DefaultAskMinScoreThreshold       = 0.08
+	DefaultAskPhraseSearchThreshold   = 0.18
+	DefaultAskTermSearchThreshold     = 0.09
+	DefaultAskFuzzySearchThreshold    = 0.03
+	DefaultAskMinResultsForFuzzy      = 2
+	DefaultAskFunctionNameBoost       = 0.3
+	DefaultAskEnableSemanticExpansion = true
+	DefaultAskSemanticExpansionLimit  = 6
+
 	DefaultAskEnableArchitecturalSearch = true
 	DefaultAskArchitecturalSearchLimit  = 4
-	DefaultAskArchitecturalScoreBoost   = 1.3
-	DefaultAskIncludeCalledFunctions    = true
-	DefaultAskMaxCalledFunctions        = 10
-	DefaultAskMaxTotalContextChunks     = 15
+
+	DefaultAskIncludeCalledFunctions = true
+	DefaultAskMaxCalledFunctions     = 10
+	DefaultAskMaxTotalContextChunks  = 15
+
+	// Default Scoring Adjustments for Search
+	DefaultSearchScoringPhraseBoost        = 0.1
+	DefaultSearchScoringTermBaseline       = 0.0
+	DefaultSearchScoringFuzzyPenalty       = -0.05
+	DefaultSearchScoringSemanticPenalty    = -0.02
+	DefaultSearchScoringArchitecturalBoost = 0.15
+
+	// Default Scoring Adjustments for Ask
+	DefaultAskScoringPhraseBoost        = 0.1
+	DefaultAskScoringTermBaseline       = 0.0
+	DefaultAskScoringFuzzyPenalty       = -0.05
+	DefaultAskScoringSemanticPenalty    = -0.02
+	DefaultAskScoringArchitecturalBoost = 0.15
 
 	// Default Index Mapping settings
 	DefaultIndexMappingDefaultAnalyzer       = "en"
@@ -85,7 +99,7 @@ const (
 	// Default AI settings
 	DefaultModel          = "gemini-2.5-flash"
 	DefaultMaxTokens      = 8000
-	DefaultTemperature    = 0.1
+	DefaultTemperature    = 0.05
 	DefaultThinkingBudget = 0
 
 	// Default paths

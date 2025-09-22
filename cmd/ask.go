@@ -238,13 +238,16 @@ func performAskPhraseSearch(idx indexer.Indexer, store storage.Storage, query, q
 		return results, err
 	}
 
+	scoringCfg := AskScoringConfig{askCfg}
+
 	for _, chunk := range chunks {
-		score := calculateAskScore(chunk, query, queryLower, queryTerms, askCfg, true)
-		reason := buildAskReasonString(chunk, queryLower, queryTerms, true)
+		scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, scoringCfg, true)
+		finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", scoringCfg)
+		reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 
 		results[chunk.ID] = &SearchResult{
 			Chunk:  chunk,
-			Score:  score,
+			Score:  finalScore,
 			Reason: reason,
 		}
 	}
@@ -254,6 +257,8 @@ func performAskPhraseSearch(idx indexer.Indexer, store storage.Storage, query, q
 
 func performAskTermSearch(idx indexer.Indexer, store storage.Storage, queryLower string, queryTerms []string, askCfg config.AskConfig) (map[string]*SearchResult, error) {
 	results := make(map[string]*SearchResult)
+
+	scoringCfg := AskScoringConfig{askCfg}
 
 	for _, term := range queryTerms {
 		if len(term) < 3 {
@@ -273,12 +278,13 @@ func performAskTermSearch(idx indexer.Indexer, store storage.Storage, queryLower
 
 		for _, chunk := range chunks {
 			if _, exists := results[chunk.ID]; !exists {
-				score := calculateAskScore(chunk, "", queryLower, queryTerms, askCfg, false)
-				reason := buildAskReasonString(chunk, queryLower, queryTerms, false)
+				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, scoringCfg, false)
+				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", scoringCfg)
+				reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 
 				results[chunk.ID] = &SearchResult{
 					Chunk:  chunk,
-					Score:  score,
+					Score:  finalScore,
 					Reason: reason,
 				}
 			}
@@ -301,6 +307,8 @@ func performAskFuzzySearch(idx indexer.Indexer, store storage.Storage, query, qu
 		return results, err
 	}
 
+	scoringCfg := AskScoringConfig{askCfg}
+
 	for _, chunk := range chunks {
 		chunkText := strings.ToLower(chunk.Content + " " + chunk.FuncName)
 		hasMatch := false
@@ -312,120 +320,19 @@ func performAskFuzzySearch(idx indexer.Indexer, store storage.Storage, query, qu
 		}
 
 		if hasMatch {
-			score := calculateAskScore(chunk, query, queryLower, queryTerms, askCfg, false)
-			score *= 0.7
+			scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, scoringCfg, false)
+			finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "fuzzy", scoringCfg)
 			reason := "fuzzy match"
 
 			results[chunk.ID] = &SearchResult{
 				Chunk:  chunk,
-				Score:  score,
+				Score:  finalScore,
 				Reason: reason,
 			}
 		}
 	}
 
 	return results, nil
-}
-
-func calculateAskScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, askCfg config.AskConfig, isPhraseMatch bool) float64 {
-	chunkContent := strings.ToLower(chunk.Content)
-	chunkFuncName := strings.ToLower(chunk.FuncName)
-	chunkFullText := chunkContent + " " + chunkFuncName
-
-	score := 0.0
-
-	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
-		score += askCfg.FunctionNameBoost
-	}
-
-	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
-		score += 0.4
-	}
-
-	validTerms := 0
-	foundTerms := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			validTerms++
-			if strings.Contains(chunkFullText, term) {
-				foundTerms++
-			}
-		}
-	}
-
-	if validTerms > 0 {
-		queryCoverage := float64(foundTerms) / float64(validTerms)
-		score += queryCoverage * 0.3
-	}
-
-	exactMatches := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 && isExactWordMatch(chunkFullText, term) {
-			exactMatches++
-		}
-	}
-
-	if len(queryTerms) > 0 {
-		exactScore := float64(exactMatches) / float64(len(queryTerms))
-		score += exactScore * 0.2
-	}
-
-	termFreq := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 {
-			termFreq += strings.Count(chunkFullText, term)
-		}
-	}
-
-	if termFreq > 0 {
-		freqScore := float64(termFreq) / 10.0
-		if freqScore > 1.0 {
-			freqScore = 1.0
-		}
-		score += freqScore * 0.1
-	}
-
-	if score > 1.0 {
-		score = 1.0
-	}
-
-	return score
-}
-
-func buildAskReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []string, isPhraseMatch bool) string {
-	var reasons []string
-
-	chunkFuncName := strings.ToLower(chunk.FuncName)
-	chunkFullText := strings.ToLower(chunk.Content + " " + chunkFuncName)
-
-	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
-		reasons = append(reasons, "function name match")
-	}
-
-	if isPhraseMatch && strings.Contains(chunkFullText, queryLower) {
-		reasons = append(reasons, "exact phrase")
-	}
-
-	exactMatches := 0
-	for _, term := range queryTerms {
-		if len(term) >= 3 && isExactWordMatch(chunkFullText, term) {
-			exactMatches++
-		}
-	}
-
-	if exactMatches > 0 {
-		if exactMatches == 1 {
-			reasons = append(reasons, "exact word match")
-		} else {
-			reasons = append(reasons, fmt.Sprintf("%d exact words", exactMatches))
-		}
-	}
-
-	if len(reasons) == 0 {
-		reasons = append(reasons, "partial match")
-	}
-
-	return strings.Join(reasons, " + ")
 }
 
 func isArchitecturalQuestion(question string) bool {
@@ -450,6 +357,7 @@ func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, q
 	allResults := make(map[string]*SearchResult)
 
 	semanticQueries := generateSemanticQueries(question)
+	scoringCfg := AskScoringConfig{askCfg}
 
 	for _, semanticQuery := range semanticQueries {
 		if len(semanticQuery) >= 3 {
@@ -459,12 +367,13 @@ func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, q
 				if err == nil {
 					for _, chunk := range chunks {
 						if existing, exists := allResults[chunk.ID]; !exists || existing.Score < askCfg.MinScoreThreshold {
-							score := calculateAskScore(chunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), askCfg, false)
-							score *= askCfg.SemanticScorePenalty
+							scoreResult := CalculateScore(chunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), scoringCfg, false)
+							finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "semantic", scoringCfg)
+							// Note: SemanticScorePenalty from config is now handled in scoring adjustments
 
 							allResults[chunk.ID] = &SearchResult{
 								Chunk:  chunk,
-								Score:  score,
+								Score:  finalScore,
 								Reason: "semantic expansion",
 							}
 						}
@@ -504,6 +413,7 @@ func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, askC
 	}
 
 	allResults := make(map[string]*SearchResult)
+	scoringCfg := AskScoringConfig{askCfg}
 
 	for _, term := range keyTerms {
 		ids, err := idx.SearchWithLimit(term, askCfg.MaxResults/10, 0.1)
@@ -511,18 +421,16 @@ func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, askC
 			chunks, err := store.GetChunksByIDs(ids)
 			if err == nil {
 				for _, chunk := range chunks {
-					score := calculateAskScore(chunk, term, term, []string{term}, askCfg, false)
+					scoreResult := CalculateScore(chunk, term, term, []string{term}, scoringCfg, false)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "architectural", scoringCfg)
 
-					if strings.Contains(chunk.FilePath, "/cmd/") ||
-						strings.Contains(chunk.FilePath, "main.go") ||
-						strings.Contains(chunk.FuncName, "main") {
-						score *= askCfg.ArchitecturalScoreBoost
-					}
+					// Additional architectural boost is now handled in scoring adjustments
+					// No need for separate multiplication
 
-					if existing, exists := allResults[chunk.ID]; !exists || score > existing.Score {
+					if existing, exists := allResults[chunk.ID]; !exists || finalScore > existing.Score {
 						allResults[chunk.ID] = &SearchResult{
 							Chunk:  chunk,
-							Score:  score,
+							Score:  finalScore,
 							Reason: "architectural pattern",
 						}
 					}
