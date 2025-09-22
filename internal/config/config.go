@@ -99,6 +99,7 @@ type AskConfig struct {
 	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
 	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
 	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
+	TermMinLength         int     `mapstructure:"term_min_length"`
 	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
 	// Semantic expansion for broader context
 	EnableSemanticExpansion bool `mapstructure:"enable_semantic_expansion"`
@@ -106,9 +107,9 @@ type AskConfig struct {
 	// Architectural search for overview questions
 	EnableArchitecturalSearch bool `mapstructure:"enable_architectural_search"`
 	ArchitecturalSearchLimit  int  `mapstructure:"architectural_search_limit"`
-	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
-	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
-	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
+	IncludeCalledFunctions    bool `mapstructure:"include_called_functions"`
+	MaxCalledFunctions        int  `mapstructure:"max_called_functions"`
+	MaxTotalContextChunks     int  `mapstructure:"max_total_context_chunks"`
 	// Search Type Scoring Adjustments
 	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
 }
@@ -267,10 +268,11 @@ func setDefaults() {
 	viper.SetDefault("ask.term_search_threshold", DefaultAskTermSearchThreshold)
 	viper.SetDefault("ask.fuzzy_search_threshold", DefaultAskFuzzySearchThreshold)
 	viper.SetDefault("ask.min_results_for_fuzzy", DefaultAskMinResultsForFuzzy)
+	viper.SetDefault("ask.term_min_length", DefaultTermMinLength)
 	viper.SetDefault("ask.function_name_boost", DefaultAskFunctionNameBoost)
 	viper.SetDefault("ask.enable_semantic_expansion", DefaultAskEnableSemanticExpansion)
 	viper.SetDefault("ask.semantic_expansion_limit", DefaultAskSemanticExpansionLimit)
-	
+
 	viper.SetDefault("ask.enable_architectural_search", DefaultAskEnableArchitecturalSearch)
 	viper.SetDefault("ask.architectural_search_limit", DefaultAskArchitecturalSearchLimit)
 

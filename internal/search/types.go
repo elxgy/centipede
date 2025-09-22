@@ -1,0 +1,77 @@
+package search
+
+import (
+	"github.com/Cabritto-Corps/centipede/internal/config"
+	"github.com/Cabritto-Corps/centipede/pkg/types"
+)
+
+type SearchResult struct {
+	Chunk  *types.CodeChunk
+	Score  float64
+	Reason string
+}
+
+type ScoringConfig interface {
+	GetFunctionNameBoost() float64
+	GetMinScoreThreshold() float64
+	GetPhraseSearchThreshold() float64
+	GetTermSearchThreshold() float64
+	GetFuzzySearchThreshold() float64
+	GetScoringAdjustments() config.ScoringAdjustments
+}
+
+type SearchScoringConfig struct {
+	config.SearchConfig
+}
+
+func (c SearchScoringConfig) GetFunctionNameBoost() float64 {
+	return c.FunctionNameBoost
+}
+
+func (c SearchScoringConfig) GetMinScoreThreshold() float64 {
+	return c.MinScoreThreshold
+}
+
+func (c SearchScoringConfig) GetPhraseSearchThreshold() float64 {
+	return c.PhraseSearchThreshold
+}
+
+func (c SearchScoringConfig) GetTermSearchThreshold() float64 {
+	return c.TermSearchThreshold
+}
+
+func (c SearchScoringConfig) GetFuzzySearchThreshold() float64 {
+	return c.FuzzySearchThreshold
+}
+
+func (c SearchScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
+	return c.ScoringAdjustments
+}
+
+type AskScoringConfig struct {
+	config.AskConfig
+}
+
+func (c AskScoringConfig) GetFunctionNameBoost() float64 {
+	return c.FunctionNameBoost
+}
+
+func (c AskScoringConfig) GetMinScoreThreshold() float64 {
+	return c.MinScoreThreshold
+}
+
+func (c AskScoringConfig) GetPhraseSearchThreshold() float64 {
+	return c.PhraseSearchThreshold
+}
+
+func (c AskScoringConfig) GetTermSearchThreshold() float64 {
+	return c.TermSearchThreshold
+}
+
+func (c AskScoringConfig) GetFuzzySearchThreshold() float64 {
+	return c.FuzzySearchThreshold
+}
+
+func (c AskScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
+	return c.ScoringAdjustments
+}
