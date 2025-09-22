@@ -14,6 +14,7 @@ type Config struct {
 	Project  ProjectConfig  `mapstructure:"project"`
 	Indexing IndexingConfig `mapstructure:"indexing"`
 	Search   SearchConfig   `mapstructure:"search"`
+	Ask      AskConfig      `mapstructure:"ask"`
 	AI       AIConfig       `mapstructure:"ai"`
 	Storage  StorageConfig  `mapstructure:"storage"`
 	Logging  LoggingConfig  `mapstructure:"logging"`
@@ -82,6 +83,35 @@ type SearchConfig struct {
 	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
 	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
 	CalledFunctionDepth    int  `mapstructure:"called_function_depth"`
+	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
+}
+
+// AskConfig holds ask command specific configuration
+type AskConfig struct {
+	// Search behavior for AI context gathering
+	MaxResults            int     `mapstructure:"max_results"`
+	MaxFinalResults       int     `mapstructure:"max_final_results"`
+	MaxContextChunks      int     `mapstructure:"max_context_chunks"`
+	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
+	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
+	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
+	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
+	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
+	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
+
+	// Semantic expansion for broader context
+	EnableSemanticExpansion bool    `mapstructure:"enable_semantic_expansion"`
+	SemanticExpansionLimit  int     `mapstructure:"semantic_expansion_limit"`
+	SemanticScorePenalty    float64 `mapstructure:"semantic_score_penalty"`
+
+	// Architectural search for overview questions
+	EnableArchitecturalSearch bool    `mapstructure:"enable_architectural_search"`
+	ArchitecturalSearchLimit  int     `mapstructure:"architectural_search_limit"`
+	ArchitecturalScoreBoost   float64 `mapstructure:"architectural_score_boost"`
+
+	// Called functions configuration
+	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
+	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
 }
 
@@ -216,6 +246,25 @@ func setDefaults() {
 	viper.SetDefault("search.max_called_functions", DefaultMaxCalledFunctions)
 	viper.SetDefault("search.called_function_depth", DefaultCalledFunctionDepth)
 	viper.SetDefault("search.max_total_context_chunks", DefaultMaxTotalContextChunks)
+
+	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
+	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
+	viper.SetDefault("ask.max_context_chunks", DefaultAskMaxContextChunks)
+	viper.SetDefault("ask.min_score_threshold", DefaultAskMinScoreThreshold)
+	viper.SetDefault("ask.phrase_search_threshold", DefaultAskPhraseSearchThreshold)
+	viper.SetDefault("ask.term_search_threshold", DefaultAskTermSearchThreshold)
+	viper.SetDefault("ask.fuzzy_search_threshold", DefaultAskFuzzySearchThreshold)
+	viper.SetDefault("ask.min_results_for_fuzzy", DefaultAskMinResultsForFuzzy)
+	viper.SetDefault("ask.function_name_boost", DefaultAskFunctionNameBoost)
+	viper.SetDefault("ask.enable_semantic_expansion", DefaultAskEnableSemanticExpansion)
+	viper.SetDefault("ask.semantic_expansion_limit", DefaultAskSemanticExpansionLimit)
+	viper.SetDefault("ask.semantic_score_penalty", DefaultAskSemanticScorePenalty)
+	viper.SetDefault("ask.enable_architectural_search", DefaultAskEnableArchitecturalSearch)
+	viper.SetDefault("ask.architectural_search_limit", DefaultAskArchitecturalSearchLimit)
+	viper.SetDefault("ask.architectural_score_boost", DefaultAskArchitecturalScoreBoost)
+	viper.SetDefault("ask.include_called_functions", DefaultAskIncludeCalledFunctions)
+	viper.SetDefault("ask.max_called_functions", DefaultAskMaxCalledFunctions)
+	viper.SetDefault("ask.max_total_context_chunks", DefaultAskMaxTotalContextChunks)
 
 	viper.SetDefault("ai.model", DefaultModel)
 	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)

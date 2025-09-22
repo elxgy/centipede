@@ -51,16 +51,36 @@ const (
 	DefaultCalledFunctionDepth    = 1
 	DefaultMaxTotalContextChunks  = 8
 
+	// Default Ask Command settings
+	DefaultAskMaxResults                = 45
+	DefaultAskMaxFinalResults           = 12   
+	DefaultAskMaxContextChunks          = 36  
+	DefaultAskMinScoreThreshold         = 0.08 
+	DefaultAskPhraseSearchThreshold     = 0.18
+	DefaultAskTermSearchThreshold       = 0.09
+	DefaultAskFuzzySearchThreshold      = 0.03
+	DefaultAskMinResultsForFuzzy        = 2
+	DefaultAskFunctionNameBoost         = 0.3	
+	DefaultAskEnableSemanticExpansion   = true
+	DefaultAskSemanticExpansionLimit    = 6
+	DefaultAskSemanticScorePenalty      = 0.8 
+	DefaultAskEnableArchitecturalSearch = true
+	DefaultAskArchitecturalSearchLimit  = 4
+	DefaultAskArchitecturalScoreBoost   = 1.3
+	DefaultAskIncludeCalledFunctions    = true
+	DefaultAskMaxCalledFunctions        = 10
+	DefaultAskMaxTotalContextChunks     = 15
+
 	// Default Index Mapping settings
-	DefaultIndexMappingDefaultAnalyzer      = "en"
-	DefaultIndexMappingContentFieldAnalyzer = "en"
+	DefaultIndexMappingDefaultAnalyzer       = "en"
+	DefaultIndexMappingContentFieldAnalyzer  = "en"
 	DefaultIndexMappingFuncNameFieldAnalyzer = "keyword"
-	DefaultIndexMappingLangFieldAnalyzer    = "keyword"
-	DefaultIndexMappingContentFieldName     = "content"
-	DefaultIndexMappingFuncNameFieldName    = "funcname"
-	DefaultIndexMappingLangFieldName        = "language"
-	DefaultIndexMappingEmbeddingFieldName   = "embedding"
-	DefaultIndexMappingCodeChunkDocName     = "CodeChunk"
+	DefaultIndexMappingLangFieldAnalyzer     = "keyword"
+	DefaultIndexMappingContentFieldName      = "content"
+	DefaultIndexMappingFuncNameFieldName     = "funcname"
+	DefaultIndexMappingLangFieldName         = "language"
+	DefaultIndexMappingEmbeddingFieldName    = "embedding"
+	DefaultIndexMappingCodeChunkDocName      = "CodeChunk"
 
 	// Default AI settings
 	DefaultModel          = "gemini-2.5-flash"

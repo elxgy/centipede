@@ -17,8 +17,11 @@ import (
 var askCmd = &cobra.Command{
 	Use:   "ask [question]",
 	Short: "Ask a question about your codebase",
-	Long:  `Uses the indexed codebase as context to answer a question via an AI model.`,
-	Args:  cobra.ExactArgs(1),
+	Long: `Uses the indexed codebase as context to a	return enhancedChunks, nil
+}
+
+func removeDuplicateStrings(slice []string) []string {stion via an AI model.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		question := args[0]
 
@@ -29,22 +32,42 @@ var askCmd = &cobra.Command{
 		defer services.Close()
 
 		logrus.Info("Searching for relevant context...")
-		contextChunks, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Search)
+		contextChunks, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Ask)
 		if err != nil {
 			return fmt.Errorf("failed to find relevant context: %w", err)
 		}
 
-		if services.Config.Search.IncludeCalledFunctions {
+		if services.Config.Ask.IncludeCalledFunctions {
 			var err error
-			contextChunks, err = enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Search)
+			var calledChunks []*types.CodeChunk
+			contextChunks, calledChunks, err = enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Ask)
 			if err != nil {
 				logrus.Warnf("Failed to enhance context with called functions: %v", err)
+			} else {
+				totalChunks := len(contextChunks) + len(calledChunks)
+				logrus.Infof("Passing %d code chunks to AI for analysis (%d primary + %d called functions).", totalChunks, len(contextChunks), len(calledChunks))
+
+				prompt := buildPromptWithCalledFunctions(question, contextChunks, calledChunks)
+				ctx := context.Background()
+				gemini, err := ai.CreateGeminiClient(ctx, services.Config.AI)
+				if err != nil {
+					return fmt.Errorf("failed to create Gemini client: %w", err)
+				}
+
+				fmt.Println("\nAsking AI...")
+
+				answer, err := gemini.GenerateContent(ctx, prompt)
+				if err != nil {
+					return fmt.Errorf("failed to get answer from AI: %w", err)
+				}
+
+				fmt.Println("\nAnswer:")
+				fmt.Println(answer)
+				return nil
 			}
 		}
 
-		if len(contextChunks) > 0 {
-			logrus.Infof("Found %d relevant code chunks.", len(contextChunks))
-		}
+		logrus.Infof("Passing %d code chunks to AI for analysis.", len(contextChunks))
 
 		prompt := buildPrompt(question, contextChunks)
 		ctx := context.Background()
@@ -68,7 +91,11 @@ var askCmd = &cobra.Command{
 }
 
 func buildPrompt(question string, chunks []*types.CodeChunk) string {
-	if len(chunks) == 0 {
+	return buildPromptWithCalledFunctions(question, chunks, []*types.CodeChunk{})
+}
+
+func buildPromptWithCalledFunctions(question string, primaryChunks []*types.CodeChunk, calledChunks []*types.CodeChunk) string {
+	if len(primaryChunks) == 0 && len(calledChunks) == 0 {
 		return question
 	}
 
@@ -76,29 +103,20 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
 	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
 
-	var primaryChunks []*types.CodeChunk
-	var calledChunks []*types.CodeChunk
-
-	primaryChunks = chunks
-	calledChunks = []*types.CodeChunk{}
-
 	if len(primaryChunks) > 0 {
 		sb.WriteString("## Primary Context (Most Relevant)\n")
 		sb.WriteString("---\n")
 		for _, chunk := range primaryChunks {
-			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
-			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
-
-			if len(chunk.FunctionsCalled) > 0 {
-				sb.WriteString(fmt.Sprintf("**Calls:** %s\n", strings.Join(chunk.FunctionsCalled, ", ")))
+			sb.WriteString(fmt.Sprintf("**File**: %s\n", chunk.FilePath))
+			sb.WriteString(fmt.Sprintf("**Function**: %s\n", chunk.FuncName))
+			sb.WriteString(fmt.Sprintf("**Lines**: %d-%d\n", chunk.StartLine, chunk.EndLine))
+			if chunk.Language != "" {
+				sb.WriteString(fmt.Sprintf("**Language**: %s\n", chunk.Language))
 			}
-
-			language := chunk.Language
-			if language == "" {
-				language = "go"
+			if chunk.DocString != "" {
+				sb.WriteString(fmt.Sprintf("**Documentation**: %s\n", chunk.DocString))
 			}
-
-			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			sb.WriteString("```\n")
 			sb.WriteString(chunk.Content)
 			sb.WriteString("\n```\n\n")
 		}
@@ -108,15 +126,16 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 		sb.WriteString("## Supporting Context (Called Functions)\n")
 		sb.WriteString("---\n")
 		for _, chunk := range calledChunks {
-			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
-			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
-
-			language := chunk.Language
-			if language == "" {
-				language = "go"
+			sb.WriteString(fmt.Sprintf("**File**: %s\n", chunk.FilePath))
+			sb.WriteString(fmt.Sprintf("**Function**: %s\n", chunk.FuncName))
+			sb.WriteString(fmt.Sprintf("**Lines**: %d-%d\n", chunk.StartLine, chunk.EndLine))
+			if chunk.Language != "" {
+				sb.WriteString(fmt.Sprintf("**Language**: %s\n", chunk.Language))
 			}
-
-			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			if chunk.DocString != "" {
+				sb.WriteString(fmt.Sprintf("**Documentation**: %s\n", chunk.DocString))
+			}
+			sb.WriteString("```\n")
 			sb.WriteString(chunk.Content)
 			sb.WriteString("\n```\n\n")
 		}
@@ -130,148 +149,324 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 	return sb.String()
 }
 
-func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
-	var allIds []string
-	seenIds := make(map[string]bool)
+func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig) ([]*types.CodeChunk, error) {
+	searchCfg := askConfigToSearchConfig(askCfg)
 
-	ids, err := idx.SearchWithLimit(question, searchCfg.FullQueryLimit, searchCfg.FullQueryThreshold)
+	searchResults, err := performIntelligentSearch(idx, store, question, searchCfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to perform full question search: %w", err)
+		return nil, fmt.Errorf("failed to perform intelligent search: %w", err)
 	}
-	for _, id := range ids {
-		if !seenIds[id] {
-			allIds = append(allIds, id)
-			seenIds[id] = true
+
+	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
+		expandedResults, err := performExpandedSemanticSearch(idx, store, question, searchCfg, askCfg.SemanticExpansionLimit, askCfg.SemanticScorePenalty)
+		if err == nil {
+			searchResults = mergeSearchResults(searchResults, expandedResults)
 		}
 	}
 
-	maxFromKeywords := searchCfg.KeywordLimit
-	if len(allIds) >= 4 {
-		maxFromKeywords = 1
-	}
-
-	words := extractKeywords(question, searchCfg.KeywordMinLength, searchCfg.MaxKeywords)
-	keywordResults := 0
-	for _, word := range words {
-		if keywordResults >= maxFromKeywords {
-			continue
+	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
+		overviewResults, err := performArchitecturalSearch(idx, store, searchCfg, askCfg.ArchitecturalSearchLimit, askCfg.ArchitecturalScoreBoost)
+		if err == nil {
+			searchResults = mergeSearchResults(searchResults, overviewResults)
 		}
-		ids, err := idx.SearchWithLimit(word, searchCfg.KeywordLimit, searchCfg.KeywordThreshold)
-		if err != nil {
-			logrus.Debugf("Search failed for keyword '%s': %v", word, err)
-			continue
-		}
-		addedFromThisWord := 0
-		for _, id := range ids {
-			if !seenIds[id] && addedFromThisWord < 1 {
-				allIds = append(allIds, id)
-				seenIds[id] = true
-				keywordResults++
-				addedFromThisWord++
-			}
-		}
-	}
-
-	if len(allIds) < 2 {
-		commonPatterns := []string{"main", "init", "new", "create", "start", "run", "execute", "setup", "begin"}
-		broadQuestionPatterns := detectBroadQuestionPatterns(question)
-		fallbackPatterns := append(commonPatterns, broadQuestionPatterns...)
-
-		for _, pattern := range fallbackPatterns {
-			ids, err := idx.SearchWithLimit(pattern, searchCfg.FallbackLimit, searchCfg.FallbackThreshold)
-			if err != nil {
-				continue
-			}
-			addedFromPattern := 0
-			for _, id := range ids {
-				if !seenIds[id] && addedFromPattern < 2 {
-					allIds = append(allIds, id)
-					seenIds[id] = true
-					addedFromPattern++
-				}
-			}
-			if len(allIds) >= 6 {
-				break
-			}
-		}
-	}
-
-	maxResults := searchCfg.MaxContextChunks
-	if len(allIds) > maxResults {
-		allIds = allIds[:maxResults]
 	}
 
 	var contextChunks []*types.CodeChunk
-	if len(allIds) > 0 {
-		contextChunks, err = store.GetChunksByIDs(allIds)
-		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve chunks from storage: %w", err)
-		}
-
-		if searchCfg.IncludeCalledFunctions {
-			contextChunks, err = enhanceContextWithCalledFunctions(store, contextChunks, searchCfg)
-			if err != nil {
-				logrus.Debugf("Failed to enhance context with called functions: %v", err)
-			}
-		}
-	} else {
-		logrus.Info("No specific code context found. Asking AI directly.")
+	for _, result := range searchResults {
+		contextChunks = append(contextChunks, result.Chunk)
 	}
 
 	return contextChunks, nil
 }
 
-func extractKeywords(question string, minLength int, maxKeywords int) []string {
-	words := strings.FieldsFunc(strings.ToLower(question), func(c rune) bool {
-		return !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
-	})
-
-	var keywords []string
-	for _, word := range words {
-		if len(word) >= minLength && !isCommonEnglishWord(word) {
-			keywords = append(keywords, word)
-		}
+func askConfigToSearchConfig(askCfg config.AskConfig) config.SearchConfig {
+	return config.SearchConfig{
+		MaxResults:             askCfg.MaxResults,
+		MaxFinalResults:        askCfg.MaxFinalResults,
+		MaxContextChunks:       askCfg.MaxContextChunks,
+		MinScoreThreshold:      askCfg.MinScoreThreshold,
+		PhraseSearchThreshold:  askCfg.PhraseSearchThreshold,
+		TermSearchThreshold:    askCfg.TermSearchThreshold,
+		FuzzySearchThreshold:   askCfg.FuzzySearchThreshold,
+		MinResultsForFuzzy:     askCfg.MinResultsForFuzzy,
+		FunctionNameBoost:      askCfg.FunctionNameBoost,
+		IncludeCalledFunctions: askCfg.IncludeCalledFunctions,
+		MaxCalledFunctions:     askCfg.MaxCalledFunctions,
+		MaxTotalContextChunks:  askCfg.MaxTotalContextChunks,
+		SimilarityThreshold: 0.7,
+		ContextWindow:       10,
+		IncludeLocations:    false,
+		FullQueryLimit:      askCfg.MaxResults / 3,
+		FullQueryThreshold:  askCfg.MinScoreThreshold,
+		KeywordLimit:        askCfg.MaxResults / 6,
+		KeywordThreshold:    askCfg.MinScoreThreshold,
+		KeywordMinLength:    3,
+		MaxKeywords:         6,
+		FallbackLimit:       askCfg.MaxResults / 10,
+		FallbackThreshold:   askCfg.MinScoreThreshold * 0.5,
+		PhraseBaseScore:     0.8,
+		TermBaseScore:       0.4,
+		PartialBaseScore:    0.2,
+		ExactWordBoost:      0.2,
+		FrequencyBoost:      0.1,
+		ExistingResultBoost: 0.1,
+		TermMinLength:       3,
+		CalledFunctionDepth: 2,
 	}
-	if maxKeywords > 0 && len(keywords) > maxKeywords {
-		keywords = keywords[:maxKeywords]
-	}
-
-	return keywords
 }
 
-func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
+func isArchitecturalQuestion(question string) bool {
+	questionLower := strings.ToLower(question)
+
+	architecturalPatterns := []string{
+		"what does", "what is", "how does", "overview", "purpose", "architecture",
+		"structure", "entry point", "main function", "application", "program",
+		"workflow", "components", "design", "organization",
+	}
+
+	for _, pattern := range architecturalPatterns {
+		if strings.Contains(questionLower, pattern) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func performExpandedSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, searchCfg config.SearchConfig, expansionLimit int, scorePenalty float64) ([]*SearchResult, error) {
+	allResults := make(map[string]*SearchResult)
+
+	semanticQueries := generateSemanticQueries(question)
+
+	for _, semanticQuery := range semanticQueries {
+		if len(semanticQuery) >= 3 {
+			semanticConfig := searchCfg
+			semanticConfig.MinScoreThreshold = searchCfg.MinScoreThreshold * 0.5
+			semanticConfig.MaxFinalResults = 5
+
+			results, err := performIntelligentSearch(idx, store, semanticQuery, semanticConfig)
+			if err == nil {
+				for _, result := range results {
+					if existing, exists := allResults[result.Chunk.ID]; !exists || result.Score > existing.Score {
+						result.Score *= scorePenalty
+						allResults[result.Chunk.ID] = result
+					}
+				}
+			}
+		}
+	}
+
+	var results []*SearchResult
+	for _, result := range allResults {
+		results = append(results, result)
+	}
+
+	if len(results) > 0 {
+		normalizeScores(results)
+		for i := 0; i < len(results)-1; i++ {
+			for j := i + 1; j < len(results); j++ {
+				if results[i].Score < results[j].Score {
+					results[i], results[j] = results[j], results[i]
+				}
+			}
+		}
+	}
+
+	if len(results) > expansionLimit {
+		results = results[:expansionLimit]
+	}
+
+	return results, nil
+}
+
+func performArchitecturalSearch(idx indexer.Indexer, store storage.Storage, searchCfg config.SearchConfig, searchLimit int, scoreBoost float64) ([]*SearchResult, error) {
+	keyTerms := []string{
+		"main", "init", "cmd", "root", "start", "begin", "launch",
+		"command", "cobra", "cli", "application", "program",
+	}
+
+	allResults := make(map[string]*SearchResult)
+
+	for _, term := range keyTerms {
+		archConfig := searchCfg
+		archConfig.MinScoreThreshold = 0.1
+		archConfig.MaxFinalResults = 3
+
+		results, err := performIntelligentSearch(idx, store, term, archConfig)
+		if err == nil {
+			for _, result := range results {
+				if strings.Contains(result.Chunk.FilePath, "/cmd/") ||
+					strings.Contains(result.Chunk.FilePath, "main.go") ||
+					strings.Contains(result.Chunk.FuncName, "main") {
+					result.Score *= scoreBoost
+				}
+
+				if existing, exists := allResults[result.Chunk.ID]; !exists || result.Score > existing.Score {
+					allResults[result.Chunk.ID] = result
+				}
+			}
+		}
+	}
+
+	var results []*SearchResult
+	for _, result := range allResults {
+		results = append(results, result)
+	}
+
+	if len(results) > 0 {
+		normalizeScores(results)
+		for i := 0; i < len(results)-1; i++ {
+			for j := i + 1; j < len(results); j++ {
+				if results[i].Score < results[j].Score {
+					results[i], results[j] = results[j], results[i]
+				}
+			}
+		}
+	}
+
+	if len(results) > searchLimit {
+		results = results[:searchLimit]
+	}
+
+	return results, nil
+}
+
+func generateSemanticQueries(question string) []string {
+	var semanticQueries []string
+	questionLower := strings.ToLower(question)
+
+	domainMappings := map[string][]string{
+		"authentication": {"login", "auth", "user", "session", "token", "credential"},
+		"authorization":  {"permission", "access", "role", "privilege", "auth"},
+		"database":       {"db", "data", "store", "persist", "sql", "query"},
+		"configuration":  {"config", "setting", "option", "parameter", "env", "setup"},
+		"error":          {"err", "exception", "failure", "problem", "issue", "bug"},
+		"testing":        {"test", "spec", "verify", "check", "validate", "assert"},
+		"http":           {"web", "server", "client", "request", "response", "api"},
+		"endpoint":       {"route", "handler", "controller", "service", "api"},
+		"search":         {"find", "query", "index", "lookup", "seek", "discover"},
+		"indexing":       {"index", "build", "create", "parse", "catalog", "organize"},
+		"logging":        {"log", "debug", "trace", "monitor", "record"},
+		"startup":        {"init", "main", "start", "boot", "launch", "begin"},
+		"process":        {"handle", "execute", "run", "perform", "manage"},
+		"entry":        {"main", "start", "init", "begin", "launch", "boot", "entry"},
+		"point":        {"main", "start", "init", "entry", "begin"},
+		"application":  {"app", "program", "tool", "service", "system", "cmd"},
+		"program":      {"application", "app", "tool", "service", "main", "cmd"},
+		"tool":         {"application", "app", "program", "utility", "cmd"},
+		"does":         {"function", "purpose", "work", "operate", "do"},
+		"purpose":      {"function", "goal", "objective", "use", "does"},
+		"overview":     {"summary", "description", "about", "what", "purpose"},
+		"architecture": {"structure", "design", "organization", "layout", "pattern"},
+		"structure":    {"architecture", "organization", "design", "layout"},
+		"workflow":     {"flow", "process", "steps", "procedure", "sequence"},
+		"components":   {"parts", "modules", "pieces", "elements", "sections"},
+	}
+
+	broadQuestionPatterns := map[string][]string{
+		"entry point":   {"main", "init", "start", "begin", "launch", "entry", "boot"},
+		"main function": {"main", "entry", "start", "init", "begin", "launch"},
+		"application":   {"main", "cmd", "root", "app", "program", "tool", "service"},
+		"what does":     {"main", "purpose", "function", "overview", "description", "cmd"},
+		"how does":      {"main", "function", "process", "work", "operate", "flow"},
+		"overview":      {"main", "cmd", "root", "description", "purpose", "about"},
+		"architecture":  {"main", "cmd", "structure", "design", "organization", "pattern"},
+		"structure":     {"main", "cmd", "organization", "architecture", "layout", "design"},
+		"workflow":      {"main", "cmd", "process", "flow", "steps", "sequence"},
+		"components":    {"main", "cmd", "parts", "modules", "structure", "pieces"},
+	}
+
+	for pattern, expansions := range broadQuestionPatterns {
+		if strings.Contains(questionLower, pattern) {
+			semanticQueries = append(semanticQueries, expansions...)
+		}
+	}
+
+	words := strings.Fields(questionLower)
+	for _, word := range words {
+		for concept, alternatives := range domainMappings {
+			if strings.Contains(word, concept) || concept == word {
+				for _, alt := range alternatives {
+					if alt != word {
+						semanticQueries = append(semanticQueries, alt)
+					}
+				}
+			}
+			for _, alt := range alternatives {
+				if strings.Contains(word, alt) || alt == word {
+					semanticQueries = append(semanticQueries, concept)
+					break
+				}
+			}
+		}
+	}
+
+	for _, word := range words {
+		if len(word) > 4 {
+			variations := []string{
+				word + "er", word + "ing", word + "ed",
+				"get" + word, "set" + word, "create" + word,
+				word + "handler", word + "service", word + "manager",
+			}
+			semanticQueries = append(semanticQueries, variations...)
+		}
+	}
+
+	return removeDuplicateStrings(semanticQueries)
+}
+
+func mergeSearchResults(primary, secondary []*SearchResult) []*SearchResult {
+	seen := make(map[string]bool)
+	var merged []*SearchResult
+
+	for _, result := range primary {
+		if !seen[result.Chunk.ID] {
+			merged = append(merged, result)
+			seen[result.Chunk.ID] = true
+		}
+	}
+
+	for _, result := range secondary {
+		if !seen[result.Chunk.ID] {
+			merged = append(merged, result)
+			seen[result.Chunk.ID] = true
+		}
+	}
+
+	return merged
+}
+
+func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, askCfg config.AskConfig) ([]*types.CodeChunk, []*types.CodeChunk, error) {
 	if len(primaryChunks) == 0 {
-		return primaryChunks, nil
+		return primaryChunks, []*types.CodeChunk{}, nil
 	}
 
 	var allCalledFunctions []string
 	seenFunctions := make(map[string]bool)
 
 	for _, chunk := range primaryChunks {
-		logrus.Debugf("Processing chunk %s with %d function calls: %v", chunk.FuncName, len(chunk.FunctionsCalled), chunk.FunctionsCalled)
-		for _, funcName := range chunk.FunctionsCalled {
-			if !seenFunctions[funcName] && funcName != "" {
-				allCalledFunctions = append(allCalledFunctions, funcName)
-				seenFunctions[funcName] = true
+		for _, calledFunc := range chunk.FunctionsCalled {
+			if !seenFunctions[calledFunc] && len(calledFunc) > 2 {
+				allCalledFunctions = append(allCalledFunctions, calledFunc)
+				seenFunctions[calledFunc] = true
 			}
 		}
 	}
 
 	if len(allCalledFunctions) == 0 {
-		logrus.Debug("No called functions found to enhance context")
-		return primaryChunks, nil
+		logrus.Debug("No called functions found in primary chunks")
+		return primaryChunks, []*types.CodeChunk{}, nil
 	}
 
-	if len(allCalledFunctions) > searchCfg.MaxCalledFunctions {
-		allCalledFunctions = allCalledFunctions[:searchCfg.MaxCalledFunctions]
+	if len(allCalledFunctions) > askCfg.MaxCalledFunctions {
+		allCalledFunctions = allCalledFunctions[:askCfg.MaxCalledFunctions]
 	}
 
 	logrus.Debugf("Searching for %d called functions: %v", len(allCalledFunctions), allCalledFunctions)
 
 	calledChunks, err := store.GetChunksByFunctionNames(allCalledFunctions)
 	if err != nil {
-		logrus.Warnf("Failed to retrieve called function chunks: %v", err)
-		return primaryChunks, fmt.Errorf("failed to retrieve called function chunks: %w", err)
+		return primaryChunks, []*types.CodeChunk{}, fmt.Errorf("failed to get chunks for called functions: %w", err)
 	}
 
 	logrus.Debugf("Retrieved %d chunks for called functions", len(calledChunks))
@@ -288,212 +483,26 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		}
 	}
 
-	enhancedChunks := make([]*types.CodeChunk, 0, len(primaryChunks)+len(filteredCalledChunks))
-	seenChunkIds := make(map[string]bool)
-
-	for _, chunk := range primaryChunks {
-		if !seenChunkIds[chunk.ID] {
-			enhancedChunks = append(enhancedChunks, chunk)
-			seenChunkIds[chunk.ID] = true
-		}
+	maxCalledChunks := askCfg.MaxTotalContextChunks - len(primaryChunks)
+	if maxCalledChunks > 0 && len(filteredCalledChunks) > maxCalledChunks {
+		filteredCalledChunks = filteredCalledChunks[:maxCalledChunks]
 	}
 
-	for _, chunk := range filteredCalledChunks {
-		if !seenChunkIds[chunk.ID] {
-			enhancedChunks = append(enhancedChunks, chunk)
-			seenChunkIds[chunk.ID] = true
-		}
-	}
-
-	if len(enhancedChunks) > searchCfg.MaxTotalContextChunks {
-		enhancedChunks = enhancedChunks[:searchCfg.MaxTotalContextChunks]
-	}
-
-	return enhancedChunks, nil
+	return primaryChunks, filteredCalledChunks, nil
 }
 
-func detectBroadQuestionPatterns(question string) []string {
-	questionLower := strings.ToLower(question)
-
-	intent := analyzeQuestionIntent(questionLower)
-
-	return generateSemanticSearchTerms(intent, questionLower)
-}
-
-type QuestionIntent struct {
-	Type       string   
-	Focus      []string 
-	Scope      string  
-	Confidence float64 
-}
-
-func analyzeQuestionIntent(question string) QuestionIntent {
-	intent := QuestionIntent{
-		Focus: extractDomainTerms(question),
-		Scope: determineScopeLevel(question),
-	}
-
-	intentPatterns := map[string][]string{
-		"overview":      {"what", "does", "do", "purpose", "about", "overview", "summary"},
-		"functionality": {"how", "work", "function", "operate", "behave", "perform"},
-		"architecture":  {"structure", "design", "architecture", "organization", "layout"},
-		"entry_point":   {"start", "begin", "entry", "main", "initial", "first"},
-		"components":    {"part", "component", "module", "piece", "element", "section"},
-		"workflow":      {"process", "flow", "step", "sequence", "procedure", "method"},
-	}
-
-	bestMatch := ""
-	maxScore := 0.0
-
-	for intentType, markers := range intentPatterns {
-		score := calculateIntentScore(question, markers)
-		if score > maxScore {
-			maxScore = score
-			bestMatch = intentType
-		}
-	}
-
-	intent.Type = bestMatch
-	intent.Confidence = maxScore
-
-	return intent
-}
-
-func calculateIntentScore(question string, markers []string) float64 {
-	words := strings.Fields(question)
-	if len(words) == 0 {
-		return 0.0
-	}
-
-	matchCount := 0
-	for _, word := range words {
-		for _, marker := range markers {
-			if strings.Contains(word, marker) || strings.Contains(marker, word) {
-				matchCount++
-				break
-			}
-		}
-	}
-
-	return float64(matchCount) / float64(len(words))
-}
-
-func extractDomainTerms(question string) []string {
-	words := strings.FieldsFunc(question, func(c rune) bool {
-		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
-	})
-
-	var domainTerms []string
-
-	technicalIndicators := []string{
-		"function", "method", "class", "struct", "interface", "api", "service",
-		"handler", "controller", "manager", "processor", "worker", "client",
-		"server", "database", "config", "setting", "parameter", "variable",
-		"algorithm", "logic", "data", "model", "view", "component", "module",
-	}
-
-	for _, word := range words {
-		wordLower := strings.ToLower(word)
-	
-		if len(wordLower) > 3 && !isCommonEnglishWord(wordLower) {
-			domainTerms = append(domainTerms, wordLower)
-		}
-
-		for _, tech := range technicalIndicators {
-			if strings.Contains(wordLower, tech) || strings.Contains(tech, wordLower) {
-				if !contains(domainTerms, wordLower) {
-					domainTerms = append(domainTerms, wordLower)
-				}
-				break
-			}
-		}
-	}
-
-	return domainTerms
-}
-
-func determineScopeLevel(question string) string {
-	broadIndicators := []string{"what", "overview", "general", "main", "primary", "core", "basic"}
-	specificIndicators := []string{"how", "when", "where", "which", "specific", "particular"}
-	detailedIndicators := []string{"detail", "explain", "describe", "analyze", "implementation"}
-
-	broadScore := calculateIntentScore(question, broadIndicators)
-	specificScore := calculateIntentScore(question, specificIndicators)
-	detailedScore := calculateIntentScore(question, detailedIndicators)
-
-	if broadScore > specificScore && broadScore > detailedScore {
-		return "broad"
-	} else if detailedScore > specificScore {
-		return "detailed"
-	}
-	return "specific"
-}
-
-func generateSemanticSearchTerms(intent QuestionIntent, question string) []string {
-	var searchTerms []string
-
-	searchTerms = append(searchTerms, intent.Focus...)
-	intentTerms := map[string][]string{
-		"overview":      {"main", "primary", "core", "entry", "start", "init"},
-		"functionality": {"handle", "process", "manage", "execute", "perform", "run"},
-		"architecture":  {"struct", "type", "interface", "model", "design", "pattern"},
-		"entry_point":   {"main", "start", "init", "begin", "entry", "launch"},
-		"components":    {"handler", "manager", "service", "controller", "processor"},
-		"workflow":      {"process", "flow", "step", "method", "procedure", "algorithm"},
-	}
-
-	if terms, exists := intentTerms[intent.Type]; exists {
-		searchTerms = append(searchTerms, terms...)
-	}
-
-	if intent.Scope == "broad" {
-		searchTerms = append(searchTerms, "function", "method", "type", "struct", "interface")
-	}
-
-	return removeDuplicates(searchTerms)
-}
-
-func isCommonEnglishWord(word string) bool {
-	commonWords := []string{
-		"the", "and", "for", "are", "but", "not", "you", "all", "can", "had",
-		"her", "was", "one", "our", "out", "day", "get", "has", "him", "his",
-		"may", "new", "now", "old", "see", "two", "who", "boy", "did", "she",
-		"use", "way", "many", "then", "them", "these", "would", "there", "their",
-		"been", "said", "each", "which", "make", "like", "into", "time", "very",
-		"when", "come", "here", "just", "know", "take", "than", "only", "think",
-		"also", "back", "after", "first", "well", "year", "such", "good", "much",
-		"before", "must", "through", "where", "being", "every", "those", "most", "still",
-	}
-
-	for _, common := range commonWords {
-		if word == common {
-			return true
-		}
-	}
-	return false
-}
-
-func removeDuplicates(slice []string) []string {
+func removeDuplicateStrings(slice []string) []string {
 	seen := make(map[string]bool)
 	result := []string{}
 
 	for _, item := range slice {
-		if !seen[item] && item != "" {
+		if len(item) >= 3 && !seen[item] {
 			seen[item] = true
 			result = append(result, item)
 		}
 	}
 
 	return result
-}
-
-func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
 }
 
 func init() {
