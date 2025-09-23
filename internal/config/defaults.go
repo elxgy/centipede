@@ -11,23 +11,8 @@ const (
 	// Default workers
 	DefaultWorkers = 4
 
-	// Default thresholds
-	DefaultSimilarityThreshold = 0.8
-	DefaultContextWindow       = 10
-
 	// Default search settings
 	DefaultSearchIncludeLocations = false
-
-	// Default AI Context Search settings
-	DefaultMaxContextChunks   = 4
-	DefaultFullQueryLimit     = 8
-	DefaultFullQueryThreshold = 0.2
-	DefaultKeywordLimit       = 3
-	DefaultKeywordThreshold   = 0.15
-	DefaultKeywordMinLength   = 4
-	DefaultMaxKeywords        = 4
-	DefaultFallbackLimit      = 2
-	DefaultFallbackThreshold  = 0.1
 
 	// Default Intelligent Search settings
 	DefaultPhraseSearchThreshold = 0.3
@@ -37,9 +22,6 @@ const (
 	DefaultTermBaseScore         = 0.4
 	DefaultPartialBaseScore      = 0.2
 	DefaultFunctionNameBoost     = 0.2
-	DefaultExactWordBoost        = 0.2
-	DefaultFrequencyBoost        = 0.1
-	DefaultExistingResultBoost   = 0.1
 	DefaultTermMinLength         = 3
 	DefaultMinResultsForFuzzy    = 5
 	DefaultMaxFinalResults       = 3
@@ -48,7 +30,6 @@ const (
 	// Default Context Enhancement settings
 	DefaultIncludeCalledFunctions = true
 	DefaultMaxCalledFunctions     = 3
-	DefaultCalledFunctionDepth    = 1
 	DefaultMaxTotalContextChunks  = 8
 
 	// Default Ask Command settings
@@ -61,6 +42,7 @@ const (
 	DefaultAskFuzzySearchThreshold    = 0.03
 	DefaultAskMinResultsForFuzzy      = 2
 	DefaultAskFunctionNameBoost       = 0.3
+	DefaultAskTermMinLength           = 3
 	DefaultAskEnableSemanticExpansion = true
 	DefaultAskSemanticExpansionLimit  = 6
 
@@ -97,9 +79,9 @@ const (
 	DefaultIndexMappingCodeChunkDocName      = "CodeChunk"
 
 	// Default AI settings
-	DefaultModel          = "gemini-2.5-flash"
-	DefaultMaxTokens      = 4000
-	DefaultTemperature    = 0.05
+	DefaultModel          = "gemini-2.5-flash-lite"
+	DefaultMaxTokens      = 2000
+	DefaultTemperature    = 0.01
 	DefaultThinkingBudget = 0
 
 	// Default paths

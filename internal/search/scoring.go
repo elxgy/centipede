@@ -19,7 +19,7 @@ type ScoreResult struct {
 	Components        map[string]float64
 }
 
-func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool) ScoreResult {
+func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
 	chunkContent := strings.ToLower(chunk.Content)
 	chunkFuncName := strings.ToLower(chunk.FuncName)
 	chunkFullText := chunkContent + " " + chunkFuncName
@@ -36,7 +36,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 		lengthBonusWeight   = 0.05
 	)
 
-	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms) {
+	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms, termMinLength) {
 		result.FunctionNameMatch = true
 		functionScore := cfg.GetFunctionNameBoost()
 		result.Components["function_name"] = functionScore
@@ -53,7 +53,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 	validTerms := 0
 	foundTerms := 0
 	for _, term := range queryTerms {
-		if len(term) >= 3 {
+		if len(term) >= termMinLength {
 			validTerms++
 			if strings.Contains(chunkFullText, term) {
 				foundTerms++
@@ -69,7 +69,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 	}
 
 	for _, term := range queryTerms {
-		if len(term) >= 3 {
+		if len(term) >= termMinLength {
 			if isExactWordMatch(chunkFullText, term) {
 				result.ExactWordMatches++
 			} else if strings.Contains(chunkFullText, term) {
@@ -86,13 +86,14 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 	}
 
 	for _, term := range queryTerms {
-		if len(term) >= 3 {
+		if len(term) >= termMinLength {
 			result.TermFrequency += strings.Count(chunkFullText, term)
 		}
 	}
 
 	if result.TermFrequency > 0 {
-		freqScore := float64(result.TermFrequency) / 10.0
+		const frequencyNormalizationFactor = 10.0
+		freqScore := float64(result.TermFrequency) / frequencyNormalizationFactor
 		if freqScore > 1.0 {
 			freqScore = 1.0
 		}
@@ -101,7 +102,9 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 		result.TotalScore += freqScore
 	}
 
-	if len(originalQuery) > 10 && result.QueryCoverage > 0.8 {
+	const lengthBonusQueryThreshold = 10
+	const lengthBonusCoverageThreshold = 0.8
+	if len(originalQuery) > lengthBonusQueryThreshold && result.QueryCoverage > lengthBonusCoverageThreshold {
 		lengthBonus := lengthBonusWeight
 		result.Components["length_bonus"] = lengthBonus
 		result.TotalScore += lengthBonus
@@ -137,9 +140,12 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 		reasons = append(reasons, fmt.Sprintf("%d term occurrences", scoreResult.TermFrequency))
 	}
 
-	if scoreResult.QueryCoverage > 0.8 {
+	const highCoverageThreshold = 0.8
+	const goodCoverageThreshold = 0.5
+
+	if scoreResult.QueryCoverage > highCoverageThreshold {
 		reasons = append(reasons, "high coverage")
-	} else if scoreResult.QueryCoverage > 0.5 {
+	} else if scoreResult.QueryCoverage > goodCoverageThreshold {
 		reasons = append(reasons, "good coverage")
 	}
 
@@ -157,20 +163,27 @@ func IsAboveThreshold(score float64, cfg ScoringConfig) bool {
 func ApplySearchTypeAdjustment(score float64, searchType string, cfg ScoringConfig) float64 {
 	adjustments := cfg.GetScoringAdjustments()
 
+	var adjustedScore float64
 	switch searchType {
 	case "phrase":
-		return score + adjustments.PhraseBoost
+		adjustedScore = score + adjustments.PhraseBoost
 	case "term":
-		return score + adjustments.TermBaseline
+		adjustedScore = score + adjustments.TermBaseline
 	case "fuzzy":
-		return score + adjustments.FuzzyPenalty
+		adjustedScore = score + adjustments.FuzzyPenalty
 	case "semantic":
-		return score + adjustments.SemanticPenalty
+		adjustedScore = score + adjustments.SemanticPenalty
 	case "architectural":
-		return score + adjustments.ArchitecturalBoost
+		adjustedScore = score + adjustments.ArchitecturalBoost
 	default:
-		return score
+		adjustedScore = score
 	}
+
+	if adjustedScore > 1.0 {
+		adjustedScore = 1.0
+	}
+
+	return adjustedScore
 }
 
 func isExactWordMatch(text, term string) bool {
@@ -180,9 +193,9 @@ func isExactWordMatch(text, term string) bool {
 		text == term
 }
 
-func containsAnyTerm(text string, terms []string) bool {
+func containsAnyTerm(text string, terms []string, termMinLength int) bool {
 	for _, term := range terms {
-		if len(term) >= 3 && strings.Contains(text, term) {
+		if len(term) >= termMinLength && strings.Contains(text, term) {
 			return true
 		}
 	}
@@ -221,20 +234,27 @@ func CalculateQueryComplexity(query string, queryTerms []string) float64 {
 func ApplyQueryComplexityAdjustment(baseScore float64, searchType string, queryComplexity float64, cfg ScoringConfig) float64 {
 	adjustments := cfg.GetScoringAdjustments()
 
+	var adjustedScore float64
 	switch searchType {
 	case "semantic":
 		semanticAdjustment := adjustments.SemanticPenalty * (1.0 - queryComplexity*0.5)
-		return baseScore + semanticAdjustment
+		adjustedScore = baseScore + semanticAdjustment
 	case "fuzzy":
 		fuzzyAdjustment := adjustments.FuzzyPenalty * (1.0 + queryComplexity*0.3)
-		return baseScore + fuzzyAdjustment
+		adjustedScore = baseScore + fuzzyAdjustment
 	case "phrase":
-		return baseScore + adjustments.PhraseBoost
+		adjustedScore = baseScore + adjustments.PhraseBoost
 	case "term":
-		return baseScore + adjustments.TermBaseline
+		adjustedScore = baseScore + adjustments.TermBaseline
 	case "architectural":
-		return baseScore + adjustments.ArchitecturalBoost
+		adjustedScore = baseScore + adjustments.ArchitecturalBoost
 	default:
-		return baseScore
+		adjustedScore = baseScore
 	}
+
+	if adjustedScore > 1.0 {
+		adjustedScore = 1.0
+	}
+
+	return adjustedScore
 }

@@ -122,7 +122,8 @@ func NormalizeScores(results []*SearchResult) {
 		}
 	}
 
-	if maxScore >= 0.95 {
+	const normalizationThreshold = 0.95
+	if maxScore >= normalizationThreshold {
 		return
 	}
 

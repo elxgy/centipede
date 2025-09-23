@@ -31,7 +31,7 @@ func PerformFuzzySearch(idx indexer.Indexer, store storage.Storage, query, query
 		}
 
 		if hasMatch {
-			scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, cfg, false)
+			scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, cfg, false, termMinLength)
 			finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "fuzzy", cfg)
 			reason := "fuzzy match"
 

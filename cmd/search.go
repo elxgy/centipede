@@ -40,7 +40,7 @@ var searchCmd = &cobra.Command{
 			fmt.Printf("File: %s\n", result.Chunk.FilePath)
 			fmt.Printf("Function: %s\n", result.Chunk.FuncName)
 			fmt.Printf("Lines: %d-%d\n", result.Chunk.StartLine, result.Chunk.EndLine)
-			fmt.Printf("Relevance: %.2f (%s)\n", result.Score, result.Reason)
+			fmt.Printf("Relevance: %.2f\n", result.Score)
 			fmt.Printf("--------------------------------------------------\n")
 			fmt.Println(result.Chunk.Content)
 			fmt.Println()

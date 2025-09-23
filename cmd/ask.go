@@ -124,7 +124,7 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 
 	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
 		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
-		expandedResults, err := search.PerformSemanticSearch(idx, store, question, askScoringCfg, askCfg.MaxResults, askCfg.SemanticExpansionLimit)
+		expandedResults, err := search.PerformSemanticSearch(idx, store, question, askScoringCfg, askCfg.MaxResults, askCfg.SemanticExpansionLimit, askCfg.TermMinLength)
 		if err == nil {
 			searchResults = append(searchResults, expandedResults...)
 		}
@@ -132,7 +132,7 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 
 	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
 		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
-		overviewResults, err := search.PerformArchitecturalSearch(idx, store, askScoringCfg, askCfg.MaxResults, askCfg.ArchitecturalSearchLimit)
+		overviewResults, err := search.PerformArchitecturalSearch(idx, store, askScoringCfg, askCfg.MaxResults, askCfg.ArchitecturalSearchLimit, askCfg.TermMinLength)
 		if err == nil {
 			searchResults = append(searchResults, overviewResults...)
 		}

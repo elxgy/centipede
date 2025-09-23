@@ -19,7 +19,8 @@ func PerformPhraseSearch(idx indexer.Indexer, store storage.Storage, query, quer
 	}
 
 	for _, chunk := range chunks {
-		scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, cfg, true)
+		const defaultTermMinLength = 3
+		scoreResult := CalculateScore(chunk, query, queryLower, queryTerms, cfg, true, defaultTermMinLength)
 		finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", cfg)
 		reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 

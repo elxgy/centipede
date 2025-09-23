@@ -7,20 +7,29 @@ import (
 	"github.com/Cabritto-Corps/centipede/internal/storage"
 )
 
-func PerformSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, cfg ScoringConfig, maxResults int, semanticExpansionLimit int) ([]*SearchResult, error) {
+func PerformSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, cfg ScoringConfig, maxResults int, semanticExpansionLimit int, termMinLength int) ([]*SearchResult, error) {
 	allResults := make(map[string]*SearchResult)
 
 	semanticQueries := generateSemanticQueries(question)
 
+	const semanticSearchDivisor = 6
+	searchResultsPerQuery := maxResults / semanticSearchDivisor
+	if searchResultsPerQuery < 1 {
+		searchResultsPerQuery = 1
+	}
+
+	const thresholdMultiplier = 0.5
+	adjustedThreshold := cfg.GetMinScoreThreshold() * thresholdMultiplier
+
 	for _, semanticQuery := range semanticQueries {
-		if len(semanticQuery) >= 3 {
-			ids, err := idx.SearchWithLimit(semanticQuery, maxResults/6, cfg.GetMinScoreThreshold()*0.5)
+		if len(semanticQuery) >= termMinLength {
+			ids, err := idx.SearchWithLimit(semanticQuery, searchResultsPerQuery, adjustedThreshold)
 			if err == nil {
 				chunks, err := store.GetChunksByIDs(ids)
 				if err == nil {
 					for _, chunk := range chunks {
 						if existing, exists := allResults[chunk.ID]; !exists || existing.Score < cfg.GetMinScoreThreshold() {
-							scoreResult := CalculateScore(chunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), cfg, false)
+							scoreResult := CalculateScore(chunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), cfg, false, termMinLength)
 							finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "semantic", cfg)
 
 							allResults[chunk.ID] = &SearchResult{
@@ -52,7 +61,7 @@ func PerformSemanticSearch(idx indexer.Indexer, store storage.Storage, question 
 	return results, nil
 }
 
-func PerformArchitecturalSearch(idx indexer.Indexer, store storage.Storage, cfg ScoringConfig, maxResults int, architecturalSearchLimit int) ([]*SearchResult, error) {
+func PerformArchitecturalSearch(idx indexer.Indexer, store storage.Storage, cfg ScoringConfig, maxResults int, architecturalSearchLimit int, termMinLength int) ([]*SearchResult, error) {
 	keyTerms := []string{
 		"main", "init", "cmd", "root", "start", "begin", "launch",
 		"command", "cobra", "cli", "application", "program",
@@ -60,13 +69,21 @@ func PerformArchitecturalSearch(idx indexer.Indexer, store storage.Storage, cfg 
 
 	allResults := make(map[string]*SearchResult)
 
+	const architecturalSearchDivisor = 10
+	searchResultsPerTerm := maxResults / architecturalSearchDivisor
+	if searchResultsPerTerm < 1 {
+		searchResultsPerTerm = 1
+	}
+
+	const architecturalThreshold = 0.1
+
 	for _, term := range keyTerms {
-		ids, err := idx.SearchWithLimit(term, maxResults/10, 0.1)
+		ids, err := idx.SearchWithLimit(term, searchResultsPerTerm, architecturalThreshold)
 		if err == nil {
 			chunks, err := store.GetChunksByIDs(ids)
 			if err == nil {
 				for _, chunk := range chunks {
-					scoreResult := CalculateScore(chunk, term, term, []string{term}, cfg, false)
+					scoreResult := CalculateScore(chunk, term, term, []string{term}, cfg, false, termMinLength)
 					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "architectural", cfg)
 
 					if existing, exists := allResults[chunk.ID]; !exists || finalScore > existing.Score {
@@ -169,7 +186,8 @@ func generateSemanticQueries(question string) []string {
 	}
 
 	for _, word := range words {
-		if len(word) > 4 {
+		const minWordLengthForVariations = 4
+		if len(word) > minWordLengthForVariations {
 			variations := []string{
 				word + "er", word + "ing", word + "ed",
 				"get" + word, "set" + word, "create" + word,

@@ -14,7 +14,9 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 			continue
 		}
 
-		ids, err := idx.SearchWithLimit(term, maxResults/2, cfg.GetTermSearchThreshold())
+		const termSearchResultDivisor = 2
+		termMaxResults := maxResults / termSearchResultDivisor
+		ids, err := idx.SearchWithLimit(term, termMaxResults, cfg.GetTermSearchThreshold())
 		if err != nil {
 			logrus.Debugf("Search failed for term '%s': %v", term, err)
 			continue
@@ -27,7 +29,7 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 
 		for _, chunk := range chunks {
 			if _, exists := results[chunk.ID]; !exists {
-				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, cfg, false)
+				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, cfg, false, termMinLength)
 				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", cfg)
 				reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
 

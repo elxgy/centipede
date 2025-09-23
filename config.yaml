@@ -46,18 +46,7 @@ indexing:
 
 search:
   max_results: 15
-  similarity_threshold: 0.7
-  context_window: 10
   include_locations: false
-  max_context_chunks: 12        # Increased for better broad question coverage
-  full_query_limit: 12         # Increased for broader search
-  full_query_threshold: 0.1    # Lowered threshold for broader matching  
-  keyword_limit: 8             # Increased for more keyword results
-  keyword_threshold: 0.08      # Lowered for broader matching
-  keyword_min_length: 3        # Reduced minimum length for broader keywords
-  max_keywords: 6              # Increased keyword count
-  fallback_limit: 4            # Increased fallback results 
-  fallback_threshold: 0.05     # Lowered for broader fallback matching
   
   # Intelligent Search Configuration
   phrase_search_threshold: 0.15 # Lowered for broader phrase matching
@@ -67,9 +56,6 @@ search:
   term_base_score: 0.4          # Base score for term matches
   partial_base_score: 0.2       # Base score for partial matches
   function_name_boost: 0.2      # Score boost for function name matches
-  exact_word_boost: 0.2         # Score boost for exact word matches
-  frequency_boost: 0.1          # Score boost per additional occurrence
-  existing_result_boost: 0.1    # Score boost for terms in existing results
   term_min_length: 3            # Minimum length for search terms
   min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
   max_final_results: 8         # Increased final results for broad questions
@@ -78,7 +64,6 @@ search:
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
   max_called_functions: 10     # Increased called functions for better context
-  called_function_depth: 2      # Depth of function call chain to follow  
   max_total_context_chunks: 10    # Increased total chunks for comprehensive context
 
   # Search Type Scoring Adjustments (additive penalties/bonuses)
@@ -99,17 +84,16 @@ ask:
   term_search_threshold: 0.09        # Lower threshold for more term matches  
   fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
   min_results_for_fuzzy: 2           # Earlier fuzzy search activation
+  term_min_length: 3                 # Minimum length for search terms
   function_name_boost: 0.3           # Higher boost for function name matches
 
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
   semantic_expansion_limit: 6        # Max semantic queries per expansion
-  # semantic_score_penalty removed - now handled in scoring_adjustments
 
   # Architectural search for overview questions  
   enable_architectural_search: true  # Enable architectural pattern detection
   architectural_search_limit: 4      # Max architectural search results
-  # architectural_score_boost removed - now handled in scoring_adjustments
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
@@ -126,8 +110,8 @@ ask:
 
 ai:
   model: "gemini-2.5-flash-lite"
-  max_tokens: 4000
-  temperature: 0.05
+  max_tokens: 2000
+  temperature: 0.01
   thinking_budget: 0
 
 storage:
