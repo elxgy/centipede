@@ -18,9 +18,6 @@ const (
 	DefaultPhraseSearchThreshold = 0.3
 	DefaultTermSearchThreshold   = 0.15
 	DefaultFuzzySearchThreshold  = 0.05
-	DefaultPhraseBaseScore       = 0.8
-	DefaultTermBaseScore         = 0.4
-	DefaultPartialBaseScore      = 0.2
 	DefaultFunctionNameBoost     = 0.2
 	DefaultTermMinLength         = 3
 	DefaultMinResultsForFuzzy    = 5
@@ -35,7 +32,6 @@ const (
 	// Default Ask Command settings
 	DefaultAskMaxResults              = 45
 	DefaultAskMaxFinalResults         = 12
-	DefaultAskMaxContextChunks        = 36
 	DefaultAskMinScoreThreshold       = 0.08
 	DefaultAskPhraseSearchThreshold   = 0.18
 	DefaultAskTermSearchThreshold     = 0.09
@@ -50,7 +46,7 @@ const (
 	DefaultAskArchitecturalSearchLimit  = 4
 
 	DefaultAskIncludeCalledFunctions = true
-	DefaultAskMaxCalledFunctions     = 10
+	DefaultAskMaxCalledFunctions     = 8
 	DefaultAskMaxTotalContextChunks  = 15
 
 	// Default Scoring Adjustments for Search

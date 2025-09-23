@@ -48,7 +48,7 @@ var askCmd = &cobra.Command{
 
 		logrus.Infof("Passing %d code chunks to AI for analysis.", len(contextChunks))
 
-		prompt := buildPrompt(question, contextChunks)
+		prompt := buildPromptWithCalledFunctions(question, contextChunks, []*types.CodeChunk{})
 		ctx := context.Background()
 		gemini, err := ai.CreateGeminiClient(ctx, services.Config.AI)
 		if err != nil {
@@ -67,10 +67,6 @@ var askCmd = &cobra.Command{
 
 		return nil
 	},
-}
-
-func buildPrompt(question string, chunks []*types.CodeChunk) string {
-	return buildPromptWithCalledFunctions(question, chunks, []*types.CodeChunk{})
 }
 
 func buildPromptWithCalledFunctions(question string, primaryChunks []*types.CodeChunk, calledChunks []*types.CodeChunk) string {

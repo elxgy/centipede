@@ -56,9 +56,6 @@ type SearchConfig struct {
 	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
 	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
 	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
-	PhraseBaseScore       float64 `mapstructure:"phrase_base_score"`
-	TermBaseScore         float64 `mapstructure:"term_base_score"`
-	PartialBaseScore      float64 `mapstructure:"partial_base_score"`
 	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
 	TermMinLength         int     `mapstructure:"term_min_length"`
 	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
@@ -77,7 +74,6 @@ type AskConfig struct {
 	// Search behavior for AI context gathering
 	MaxResults            int     `mapstructure:"max_results"`
 	MaxFinalResults       int     `mapstructure:"max_final_results"`
-	MaxContextChunks      int     `mapstructure:"max_context_chunks"`
 	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
 	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
 	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
@@ -212,9 +208,6 @@ func setDefaults() {
 	viper.SetDefault("search.phrase_search_threshold", DefaultPhraseSearchThreshold)
 	viper.SetDefault("search.term_search_threshold", DefaultTermSearchThreshold)
 	viper.SetDefault("search.fuzzy_search_threshold", DefaultFuzzySearchThreshold)
-	viper.SetDefault("search.phrase_base_score", DefaultPhraseBaseScore)
-	viper.SetDefault("search.term_base_score", DefaultTermBaseScore)
-	viper.SetDefault("search.partial_base_score", DefaultPartialBaseScore)
 	viper.SetDefault("search.function_name_boost", DefaultFunctionNameBoost)
 	viper.SetDefault("search.term_min_length", DefaultTermMinLength)
 	viper.SetDefault("search.min_results_for_fuzzy", DefaultMinResultsForFuzzy)
@@ -231,7 +224,6 @@ func setDefaults() {
 
 	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
 	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
-	viper.SetDefault("ask.max_context_chunks", DefaultAskMaxContextChunks)
 	viper.SetDefault("ask.min_score_threshold", DefaultAskMinScoreThreshold)
 	viper.SetDefault("ask.phrase_search_threshold", DefaultAskPhraseSearchThreshold)
 	viper.SetDefault("ask.term_search_threshold", DefaultAskTermSearchThreshold)

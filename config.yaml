@@ -52,9 +52,6 @@ search:
   phrase_search_threshold: 0.15 # Lowered for broader phrase matching
   term_search_threshold: 0.08   # Lowered for broader term matching
   fuzzy_search_threshold: 0.03  # Lowered for broader fuzzy matching
-  phrase_base_score: 0.8        # Base score for phrase matches
-  term_base_score: 0.4          # Base score for term matches
-  partial_base_score: 0.2       # Base score for partial matches
   function_name_boost: 0.2      # Score boost for function name matches
   term_min_length: 3            # Minimum length for search terms
   min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
@@ -78,7 +75,6 @@ ask:
   # AI-optimized search configuration for broader context gathering
   max_results: 45                    # More initial results for comprehensive search
   max_final_results: 12              # More final results for AI analysis
-  max_context_chunks: 36             # More context chunks for thorough coverage
   min_score_threshold: 0.08          # Lower threshold for broader matching
   phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
   term_search_threshold: 0.09        # Lower threshold for more term matches  
@@ -97,7 +93,7 @@ ask:
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
-  max_called_functions: 10           # More called functions for richer context
+  max_called_functions: 8        # More called functions for richer context
   max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
   # Search Type Scoring Adjustments (additive penalties/bonuses)

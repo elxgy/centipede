@@ -2,7 +2,6 @@ package search
 
 import (
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
@@ -156,10 +155,6 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 	return strings.Join(reasons, " + ")
 }
 
-func IsAboveThreshold(score float64, cfg ScoringConfig) bool {
-	return score >= cfg.GetMinScoreThreshold()
-}
-
 func ApplySearchTypeAdjustment(score float64, searchType string, cfg ScoringConfig) float64 {
 	adjustments := cfg.GetScoringAdjustments()
 
@@ -200,61 +195,4 @@ func containsAnyTerm(text string, terms []string, termMinLength int) bool {
 		}
 	}
 	return false
-}
-
-func CalculateQueryComplexity(query string, queryTerms []string) float64 {
-	complexity := 0.0
-
-	queryLen := len(strings.TrimSpace(query))
-	if queryLen > 50 {
-		complexity += 0.4
-	} else if queryLen > 20 {
-		complexity += 0.2
-	}
-
-	termCount := len(queryTerms)
-	if termCount > 5 {
-		complexity += 0.3
-	} else if termCount > 3 {
-		complexity += 0.2
-	} else if termCount > 1 {
-		complexity += 0.1
-	}
-
-	technicalPatterns := []string{"func", "class", "method", "struct", "interface", "import", "package"}
-	for _, pattern := range technicalPatterns {
-		if strings.Contains(strings.ToLower(query), pattern) {
-			complexity += 0.1
-		}
-	}
-
-	return math.Min(complexity, 1.0)
-}
-
-func ApplyQueryComplexityAdjustment(baseScore float64, searchType string, queryComplexity float64, cfg ScoringConfig) float64 {
-	adjustments := cfg.GetScoringAdjustments()
-
-	var adjustedScore float64
-	switch searchType {
-	case "semantic":
-		semanticAdjustment := adjustments.SemanticPenalty * (1.0 - queryComplexity*0.5)
-		adjustedScore = baseScore + semanticAdjustment
-	case "fuzzy":
-		fuzzyAdjustment := adjustments.FuzzyPenalty * (1.0 + queryComplexity*0.3)
-		adjustedScore = baseScore + fuzzyAdjustment
-	case "phrase":
-		adjustedScore = baseScore + adjustments.PhraseBoost
-	case "term":
-		adjustedScore = baseScore + adjustments.TermBaseline
-	case "architectural":
-		adjustedScore = baseScore + adjustments.ArchitecturalBoost
-	default:
-		adjustedScore = baseScore
-	}
-
-	if adjustedScore > 1.0 {
-		adjustedScore = 1.0
-	}
-
-	return adjustedScore
 }
