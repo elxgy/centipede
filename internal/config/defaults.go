@@ -98,7 +98,7 @@ const (
 
 	// Default AI settings
 	DefaultModel          = "gemini-2.5-flash"
-	DefaultMaxTokens      = 8000
+	DefaultMaxTokens      = 4000
 	DefaultTemperature    = 0.05
 	DefaultThinkingBudget = 0
 

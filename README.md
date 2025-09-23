@@ -1,18 +1,6 @@
 # Centipede
 
-Centipede is a Go-based intelligent code indexing and search tool that leverages Google's Gemini 2.5 Flash API to provide contextual, AI-powered explanations and guidance about your codebase. It performs function-level indexing with incremental updates and provides fast, context-aware search capabilities.
-
-## Features
-
-- **Advanced Intelligent Search**: Multi-strategy search with professional-grade scoring (0.0-1.0 normalization)
-- **Configurable Search Engine**: 25+ tunable parameters for optimal relevance and performance
-- **AI-Powered Explanations**: Get contextual explanations using Gemini 2.5 Flash with optimized performance
-- **Function-Level Indexing**: Parse and index code at the function level for precise results
-- **Incremental Updates**: Only reindex changed files for efficiency, with automatic cleanup of deleted files
-- **Multi-Language Support**: Currently supports Go (native AST) and Python (Tree-sitter)
-- **Fast Search**: Built on Bleve search engine for sub-second results with intelligent scoring
-- **Context-Aware**: Provides relevant code context for better AI responses
-- **Flexible Configuration**: Multiple configuration sources with clear precedence hierarchy
+Centipede is a Go-based intelligent code indexing and search tool that leverages Google's Gemini 2.5 Flash API to provide contextual, AI-powered explanations and guidance about your codebase. It features a modular search architecture with multi-strategy search coordination, function-level indexing with incremental updates, and fast, context-aware search capabilities.
 
 ## Quick Start
 
@@ -234,31 +222,37 @@ Additional languages can be added by implementing the parser interface in `inter
 
 ## How It Works
 
-1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers
-2. **Storage**: Code chunks are stored in SQLite with metadata and indexed using Bleve for fast search
+1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers with rich metadata extraction
+2. **Storage**: Code chunks with enhanced metadata are stored in SQLite and indexed using Bleve for fast search
 3. **Incremental Updates**: Only changed files are reprocessed, with automatic cleanup of deleted files
-4. **Intelligent Search**: Multi-strategy search with semantic analysis and weighted scoring provides relevant code chunks for queries. Uses NLP-based pattern detection to understand question intent and dynamically generate search terms.
-5. **AI Context**: Search results are used to provide context to Gemini 2.5 Flash for accurate explanations
+4. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search across both `search` and `ask` commands using:
+   - **Strategy Coordination**: Orchestrator pattern coordinates phrase, term, fuzzy, and semantic search strategies
+   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and score normalization
+   - **Result Merging**: Intelligent deduplication and merging of results from multiple strategies
+   - **Context Enhancement**: Function relationship analysis and called function discovery for comprehensive context
+5. **AI Context**: Enhanced search results provide rich context to Gemini 2.5 Flash for accurate explanations
 
-The search system uses sophisticated algorithms to ensure high-quality results. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
+The modular search architecture ensures both `search` and `ask` commands deliver consistent, high-quality results through a unified interface. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
 
 ## Performance Optimizations
 
+- **Modular Search Architecture**: Orchestrated multi-strategy search with consistent behavior across commands
 - **Advanced Search Intelligence**: Multi-factor weighted scoring with configurable parameters for optimal relevance
+- **Unified Interface**: Both `search` and `ask` commands use the same modular search package for consistency
 - **Thinking Mode Disabled**: By default, Gemini's thinking mode is disabled (`thinking_budget: 0`) for 3x faster responses
-- **Focused Results**: Returns 1-5 highly relevant results instead of overwhelming output (9-10+ results)
 - **Incremental Indexing**: File hash tracking ensures only changed files are reprocessed
 - **Concurrent Processing**: Multi-worker architecture for faster indexing of large codebases
-- **Memory Efficient**: Streaming file processing handles large repositories without excessive memory usage
 
 ## Advanced Search Configuration
 
-Centipede features a sophisticated search system with 25+ configurable parameters. For detailed information about customizing search behavior, scoring weights, and performance tuning, see [docs/SEARCH.md](docs/SEARCH.md).
+Centipede features a sophisticated modular search system with 25+ configurable parameters. The unified search package (`internal/search/`) provides consistent behavior across both `search` and `ask` commands. For detailed information about customizing search behavior, scoring weights, and performance tuning, see [docs/SEARCH.md](docs/SEARCH.md).
 
 Key search capabilities:
-- **Multi-Strategy Search**: Phrase search, term search, and fuzzy search with intelligent merging
-- **Weighted Scoring**: Function name matching (40%), phrase matching (25%), query coverage (20%), exact words (10%), term frequency (5%)
-- **Score Normalization**: All results normalized to 0.0-1.0 range with transparent reasoning
+- **Modular Architecture**: Orchestrated strategy pattern with phrase, term, fuzzy, and semantic search modules
+- **Unified Interface**: Both `search` and `ask` commands use `search.PerformIntelligentSearch()` and `search.PerformAskSearch()` 
+- **Multi-Strategy Search**: Coordinated phrase search, term search, and fuzzy search with intelligent merging
+- **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and 0.0-1.0 normalization
+- **Context Enhancement**: Function relationship analysis and called function discovery for comprehensive context
 - **Configurable Thresholds**: Fine-tune search sensitivity and result quality via environment variables or YAML
 
 Quick search configuration examples:
@@ -332,13 +326,22 @@ make clean
 centipede/
 ├── cmd/                    # CLI application entry point
 ├── internal/               # Private application code
+│   ├── search/             # Modular search package (NEW ARCHITECTURE)
+│   │   ├── types.go        # Search interfaces and result types
+│   │   ├── orchestrator.go # Strategy coordination and merging
+│   │   ├── scoring.go      # Advanced scoring algorithms
+│   │   ├── phrase.go       # Phrase search strategy
+│   │   ├── term.go         # Term search strategy  
+│   │   ├── fuzzy.go        # Fuzzy search strategy
+│   │   └── semantic.go     # Semantic search strategy
 │   ├── ai/                 # Gemini API integration
 │   ├── config/             # Configuration management
 │   ├── crawler/            # File parsing and extraction
 │   ├── engine/             # Core indexing orchestration
 │   ├── indexer/            # Bleve search engine integration
 │   └── storage/            # SQLite database layer
-├── pkg/types/              # Public type definitions
+├── pkg/types/              # Enhanced data models
+│   └── chunk.go            # Rich CodeChunk structure with metadata
 ├── docs/                   # Documentation
 │   ├── DEVELOPMENT.md      # Development guide and architecture
 │   ├── STATUS.md           # Project status and accomplishments
