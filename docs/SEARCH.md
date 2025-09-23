@@ -1,10 +1,15 @@
 # Advanced Search Configuration Guide
 
-Centipede features a sophisticated intelligent search system with professional-grade scoring, multi-strategy search approaches, and comprehensive configurability. This guide explains how to customize and optimize the search behavior for your specific needs.
+Centipede features a sophisticated intelligent search system with professional-grade scoring, multi-strategy search approaches, and comprehensive configurability. The system provides separate optimized configurations for the `search` command (focused precision) and the `ask` command (broader AI context gathering). This guide explains how to customize and optimize both search behaviors for your specific needs.
 
 ## Overview
 
-The search system uses a multi-factor weighted scoring algorithm with automatic normalization to provide consistent, relevant results. Instead of returning overwhelming amounts of results (9-10+ chunks), it focuses on delivering high-quality, relevant matches (typically 1-5 results) with transparent scoring explanations.
+The search system uses a modular architecture with separate parameter sets for different use cases:
+
+- **`search` command**: Optimized for precise, focused results (typically 3-8 results)
+- **`ask` command**: Optimized for comprehensive AI context gathering (typically 12-36 chunks)
+
+Both commands use the same multi-factor weighted scoring algorithm with automatic normalization, but with different thresholds and limits optimized for their specific purposes.
 
 ## Search Strategies
 
@@ -71,41 +76,114 @@ All scores are automatically normalized to a 0.0-1.0 range:
 
 ## Configuration Parameters
 
-### Core Search Settings
+The system provides two main configuration sections with different optimization goals:
 
-#### Result Limits
+### Search Command Configuration (`search:`)
+
+Optimized for precise, focused search results when using the `search` command:
+
+#### Core Search Settings
 ```yaml
 search:
-  max_results: 15                # Maximum results from individual search strategies
-  max_final_results: 3           # Maximum final results returned to user
+  max_results: 15                # Maximum results from search strategies
+  max_final_results: 8           # Maximum final results returned to user  
+  min_score_threshold: 0.4       # Higher threshold for precision
+  phrase_search_threshold: 0.15  # Bleve threshold for phrase search
+  term_search_threshold: 0.08    # Bleve threshold for term search
+  fuzzy_search_threshold: 0.03   # Bleve threshold for fuzzy search
   min_results_for_fuzzy: 5       # Minimum results before enabling fuzzy search
 ```
 
 ```bash
-# Environment variable equivalents
+# Environment variable equivalents (search command)
 export CENTIPEDE_SEARCH_MAX_RESULTS=15
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=3
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=8
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.4
+export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.15
+export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.08
+export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.03
 export CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=5
 ```
 
-#### Score Thresholds
+### Ask Command Configuration (`ask:`)
+
+Optimized for comprehensive AI context gathering when using the `ask` command:
+
+#### AI Context Search Settings
 ```yaml
-search:
-  min_score_threshold: 0.2       # Minimum score to include in results
-  phrase_search_threshold: 0.3   # Bleve threshold for phrase search
-  term_search_threshold: 0.15    # Bleve threshold for term search  
-  fuzzy_search_threshold: 0.05   # Bleve threshold for fuzzy search
+ask:
+  max_results: 45                    # More initial results for comprehensive search
+  max_final_results: 12              # More final results for AI analysis
+  max_context_chunks: 36             # More context chunks for thorough coverage
+  min_score_threshold: 0.08          # Lower threshold for broader matching
+  phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
+  term_search_threshold: 0.09        # Lower threshold for more term matches
+  fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
+  min_results_for_fuzzy: 2           # Earlier fuzzy search activation
+  function_name_boost: 0.3           # Higher boost for function name matches
 ```
 
 ```bash
-# Environment variable equivalents
-export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
-export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.3
-export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.15
-export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.05
+# Environment variable equivalents (ask command)
+export CENTIPEDE_ASK_MAX_RESULTS=45
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=12
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=36
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.08
+export CENTIPEDE_ASK_PHRASE_SEARCH_THRESHOLD=0.18
+export CENTIPEDE_ASK_TERM_SEARCH_THRESHOLD=0.09
+export CENTIPEDE_ASK_FUZZY_SEARCH_THRESHOLD=0.03
+export CENTIPEDE_ASK_MIN_RESULTS_FOR_FUZZY=2
+export CENTIPEDE_ASK_FUNCTION_NAME_BOOST=0.3
 ```
 
-### Advanced Scoring Configuration
+### Enhanced AI Features (Ask Command Only)
+
+The `ask` command includes additional AI-optimized features:
+
+#### Semantic Expansion
+```yaml
+ask:
+  enable_semantic_expansion: true    # Enable semantic query expansion
+  semantic_expansion_limit: 6        # Max semantic queries per expansion
+```
+
+```bash
+# Environment variables
+export CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true
+export CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=6
+```
+
+#### Architectural Search  
+```yaml
+ask:
+  enable_architectural_search: true  # Enable architectural pattern detection
+  architectural_search_limit: 4      # Max architectural search results
+```
+
+```bash
+# Environment variables
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true
+export CENTIPEDE_ASK_ARCHITECTURAL_SEARCH_LIMIT=4
+```
+
+#### Context Enhancement
+```yaml
+ask:
+  include_called_functions: true     # Include functions called by primary results
+  max_called_functions: 10           # More called functions for richer context
+  max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
+```
+
+```bash
+# Environment variables
+export CENTIPEDE_ASK_INCLUDE_CALLED_FUNCTIONS=true
+export CENTIPEDE_ASK_MAX_CALLED_FUNCTIONS=10
+export CENTIPEDE_ASK_MAX_TOTAL_CONTEXT_CHUNKS=15
+```
+
+### Shared Scoring Configuration
+
+Both `search` and `ask` commands share the same advanced scoring system, but can have different values:
 
 #### Base Scoring Weights
 ```yaml
@@ -113,13 +191,23 @@ search:
   phrase_base_score: 0.8         # Base score for phrase matches
   term_base_score: 0.4           # Base score for term matches
   partial_base_score: 0.2        # Base score for partial matches
+
+ask:
+  phrase_base_score: 0.8         # Same base scoring for ask command
+  term_base_score: 0.4           # (inherits from search if not specified)
+  partial_base_score: 0.2
 ```
 
 ```bash
-# Environment variable equivalents
+# Environment variable equivalents (applies to both unless ask-specific set)
 export CENTIPEDE_SEARCH_PHRASE_BASE_SCORE=0.8
 export CENTIPEDE_SEARCH_TERM_BASE_SCORE=0.4
 export CENTIPEDE_SEARCH_PARTIAL_BASE_SCORE=0.2
+
+# Ask-specific overrides
+export CENTIPEDE_ASK_PHRASE_BASE_SCORE=0.8
+export CENTIPEDE_ASK_TERM_BASE_SCORE=0.4
+export CENTIPEDE_ASK_PARTIAL_BASE_SCORE=0.2
 ```
 
 #### Scoring Boost Factors
@@ -129,14 +217,56 @@ search:
   exact_word_boost: 0.2          # Score boost for exact word matches
   frequency_boost: 0.1           # Score boost per additional occurrence
   existing_result_boost: 0.1     # Score boost for terms in existing results
+
+ask:
+  function_name_boost: 0.3       # Higher boost for AI context
+  # Other boosts inherit from search section
 ```
 
 ```bash
-# Environment variable equivalents  
+# Environment variable equivalents
 export CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.2
 export CENTIPEDE_SEARCH_EXACT_WORD_BOOST=0.2
 export CENTIPEDE_SEARCH_FREQUENCY_BOOST=0.1
 export CENTIPEDE_SEARCH_EXISTING_RESULT_BOOST=0.1
+
+# Ask-specific overrides
+export CENTIPEDE_ASK_FUNCTION_NAME_BOOST=0.3
+```
+
+#### Scoring Adjustments
+```yaml
+search:
+  scoring_adjustments:
+    phrase_boost: 0.1               # Boost for exact phrase matches
+    term_baseline: 0.0              # Baseline for term searches
+    fuzzy_penalty: -0.05            # Small penalty for fuzzy searches
+    semantic_penalty: -0.02         # Minimal penalty for semantic searches
+    architectural_boost: 0.15       # Higher boost for architectural patterns
+
+ask:
+  scoring_adjustments:
+    phrase_boost: 0.1               # Same adjustments for ask command
+    term_baseline: 0.0              
+    fuzzy_penalty: -0.05            
+    semantic_penalty: -0.02         
+    architectural_boost: 0.15       
+```
+
+```bash
+# Environment variables (shared by both commands)
+export CENTIPEDE_SEARCH_SCORING_PHRASE_BOOST=0.1
+export CENTIPEDE_SEARCH_SCORING_TERM_BASELINE=0.0
+export CENTIPEDE_SEARCH_SCORING_FUZZY_PENALTY=-0.05
+export CENTIPEDE_SEARCH_SCORING_SEMANTIC_PENALTY=-0.02
+export CENTIPEDE_SEARCH_SCORING_ARCHITECTURAL_BOOST=0.15
+
+# Ask-specific scoring adjustments
+export CENTIPEDE_ASK_SCORING_PHRASE_BOOST=0.1
+export CENTIPEDE_ASK_SCORING_TERM_BASELINE=0.0
+export CENTIPEDE_ASK_SCORING_FUZZY_PENALTY=-0.05
+export CENTIPEDE_ASK_SCORING_SEMANTIC_PENALTY=-0.02
+export CENTIPEDE_ASK_SCORING_ARCHITECTURAL_BOOST=0.15
 ```
 
 ### Term Processing Settings
@@ -145,15 +275,24 @@ export CENTIPEDE_SEARCH_EXISTING_RESULT_BOOST=0.1
 ```yaml
 search:
   term_min_length: 3             # Minimum length for search terms
-  keyword_min_length: 4          # Minimum keyword length for AI context search
-  max_keywords: 4                # Maximum keywords to extract for AI searches
+  keyword_min_length: 3          # Minimum keyword length 
+  max_keywords: 6                # Maximum keywords to extract
+
+ask:
+  # Inherits from search section unless overridden
+  # Ask command may have different keyword processing needs
 ```
 
 ```bash
 # Environment variable equivalents
 export CENTIPEDE_SEARCH_TERM_MIN_LENGTH=3
-export CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=4
-export CENTIPEDE_SEARCH_MAX_KEYWORDS=4
+export CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=3
+export CENTIPEDE_SEARCH_MAX_KEYWORDS=6
+
+# Ask-specific overrides (if needed)
+export CENTIPEDE_ASK_TERM_MIN_LENGTH=3
+export CENTIPEDE_ASK_KEYWORD_MIN_LENGTH=3
+export CENTIPEDE_ASK_MAX_KEYWORDS=6
 ```
 
 ### AI Context Search Settings
@@ -184,67 +323,93 @@ export CENTIPEDE_SEARCH_FALLBACK_THRESHOLD=0.1
 
 ## Tuning Guidelines
 
-### For More Results
-If you're getting too few results, try:
+### For the Search Command (Focused Results)
 
-```bash
-# Lower the minimum score threshold
-export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
-
-# Increase final result limit
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=7
-
-# Lower search strategy thresholds
-export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2
-export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.1
-export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.03
-```
-
-### For Higher Quality Results
-If you're getting too many irrelevant results, try:
+#### For More Precise Results
+If you're getting too many results from `search` command:
 
 ```bash
 # Raise the minimum score threshold
-export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.4
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.6
 
 # Decrease final result limit
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=2
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=3
 
 # Raise search strategy thresholds
-export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.4
-export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.2
+export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.3
+export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.15
 export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.1
 ```
 
-### For Function-Focused Searches
+#### For More Results from Search Command
+If you're getting too few results from `search` command:
+
+```bash
+# Lower the minimum score threshold
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
+
+# Increase final result limit
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=12
+
+# Lower search strategy thresholds
+export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.1
+export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.05
+export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.02
+```
+
+### For the Ask Command (AI Context)
+
+#### For Better AI Context Quality
+If AI responses lack sufficient context:
+
+```bash
+# Increase context gathering
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=20
+
+# Lower thresholds for broader context
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.05
+export CENTIPEDE_ASK_TERM_SEARCH_THRESHOLD=0.05
+
+# Enable more semantic expansion
+export CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=10
+```
+
+#### For Faster AI Responses
+If AI responses are too slow due to too much context:
+
+```bash
+# Reduce context gathering
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=20
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=8
+
+# Raise thresholds for more focused context
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.15
+export CENTIPEDE_ASK_PHRASE_SEARCH_THRESHOLD=0.3
+
+# Reduce semantic expansion
+export CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=3
+```
+
+### For Function-Focused Searches (Both Commands)
 To prioritize function name matches:
 
 ```bash
-# Increase function name boost
-export CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.3
+# Increase function name boost for search command
+export CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.4
+
+# Increase function name boost for ask command  
+export CENTIPEDE_ASK_FUNCTION_NAME_BOOST=0.5
 
 # Increase phrase base score (functions often match phrases)
 export CENTIPEDE_SEARCH_PHRASE_BASE_SCORE=0.9
-```
-
-### For Broad Exploratory Searches
-To find more diverse results:
-
-```bash
-# Enable fuzzy search more readily
-export CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=3
-
-# Increase maximum results
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=8
-
-# Boost partial matches
-export CENTIPEDE_SEARCH_PARTIAL_BASE_SCORE=0.3
+export CENTIPEDE_ASK_PHRASE_BASE_SCORE=0.9
 ```
 
 ## Use Cases and Examples
 
-### Scenario 1: Finding Specific Functions
-**Query**: `"CreateBleveIndexer"`
+### Scenario 1: Finding Specific Functions with Search Command
+**Command**: `./build/centipede search "CreateBleveIndexer"`
 **Best Configuration**:
 ```bash
 export CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.4  # Higher function name priority
@@ -252,46 +417,119 @@ export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2  # Lower threshold for exact
 export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=1  # Usually only need one result
 ```
 
-### Scenario 2: Understanding a System Component  
-**Query**: `"how does indexing work"`
+### Scenario 2: Understanding a System Component with Ask Command
+**Command**: `./build/centipede ask "How does the indexing work?"`
 **Best Configuration**:
 ```bash
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5  # More results for broader understanding
-export CENTIPEDE_SEARCH_KEYWORD_THRESHOLD=0.1  # Lower threshold for exploratory search
-export CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=6  # More context for AI
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=15  # More results for broader understanding
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.05  # Lower threshold for exploratory search
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=40  # More context for AI
+export CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true  # Enable semantic expansion
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true  # Enable architectural patterns
 ```
 
-### Scenario 3: Finding Error Handling Patterns
-**Query**: `"error handling"`
+### Scenario 3: Finding Error Handling Patterns (Both Commands)
+**Search Command**: `./build/centipede search "error handling"`
+**Ask Command**: `./build/centipede ask "How is error handling implemented?"`
+
 **Best Configuration**:
 ```bash
+# For search command (focused results)
 export CENTIPEDE_SEARCH_PHRASE_BASE_SCORE=0.9  # Prioritize exact phrase matches
 export CENTIPEDE_SEARCH_EXACT_WORD_BOOST=0.3  # Boost exact word matches
 export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=6  # Multiple patterns expected
+
+# For ask command (comprehensive context)
+export CENTIPEDE_ASK_PHRASE_BASE_SCORE=0.9  # Same phrase priority
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=20  # More patterns for AI analysis
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50  # Comprehensive error handling context
 ```
 
 ### Scenario 4: Debugging with Partial Information
-**Query**: `"authent"` (typo or partial)
+**Search Command**: `./build/centipede search "authent"` (typo or partial)
+**Ask Command**: `./build/centipede ask "What authentication methods are used?"`
+
 **Best Configuration**:
 ```bash
+# For search command (typo tolerance)
 export CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.02  # Lower fuzzy threshold
 export CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=1  # Enable fuzzy quickly
 export CENTIPEDE_SEARCH_PARTIAL_BASE_SCORE=0.4  # Higher partial match value
+
+# For ask command (broad authentication context)
+export CENTIPEDE_ASK_FUZZY_SEARCH_THRESHOLD=0.02  # Lower fuzzy threshold
+export CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true  # Find related auth concepts
+export CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=8  # More semantic queries
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true  # Find auth architecture
+```
+
+### Scenario 5: Code Architecture Overview (Ask Command)
+**Command**: `./build/centipede ask "What is the overall architecture of this system?"`
+**Best Configuration**:
+```bash
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true  # Essential for overview
+export CENTIPEDE_ASK_ARCHITECTURAL_SEARCH_LIMIT=8  # More architectural results
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=60  # Comprehensive system view
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=25  # Broad coverage
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.03  # Very inclusive threshold
+export CENTIPEDE_ASK_SCORING_ARCHITECTURAL_BOOST=0.3  # Higher architectural boost
 ```
 
 ## Performance Considerations
 
-### Search Speed vs. Quality Trade-offs
+### Search vs Ask Command Trade-offs
 
-**For Faster Searches**:
-- Increase `min_score_threshold` to filter results earlier
-- Decrease `max_results` to limit Bleve search scope
-- Reduce `max_final_results` to limit processing
+**Search Command (Optimized for Speed)**:
+- Higher thresholds filter results earlier
+- Lower result limits reduce processing overhead
+- Focused on precise matches for faster responses
+- Default: 8 final results, 0.4 minimum threshold
 
-**For Better Quality**:
-- Enable fuzzy search more readily (`min_results_for_fuzzy: 2`)
-- Increase `max_results` for broader initial search
-- Use higher base scores for preferred match types
+**Ask Command (Optimized for Comprehensive Context)**:
+- Lower thresholds gather more context for AI analysis
+- Higher result limits provide comprehensive coverage
+- Additional features like semantic expansion and architectural search
+- Default: 12 final results, 0.08 minimum threshold
+
+### Tuning for Performance
+
+**For Faster Search Command**:
+```bash
+# Increase thresholds to filter results earlier
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.6
+export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.3
+
+# Decrease result limits to reduce processing
+export CENTIPEDE_SEARCH_MAX_RESULTS=10
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=3
+```
+
+**For Faster Ask Command**:
+```bash
+# Reduce context gathering for faster AI responses
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=20
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=8
+
+# Disable expensive features if not needed
+export CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=false
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=false
+
+# Increase thresholds
+export CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.15
+```
+
+**For Better Quality (May Impact Performance)**:
+```bash
+# Search command: enable fuzzy search more readily
+export CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=2
+export CENTIPEDE_SEARCH_MAX_RESULTS=20
+
+# Ask command: enable all features
+export CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true
+export CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=8
+export CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true
+export CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50
+```
 
 ### Memory Usage
 
@@ -319,31 +557,45 @@ The search system is designed to be memory-efficient:
 3. **Test with known queries**: Use simple function names to verify scoring
 
 ### Poor Function Name Matching
-1. **Increase function boost**: `CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.4`
-2. **Lower phrase threshold**: `CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2`
-3. **Check function name extraction**: Verify your language parser is working correctly
+1. **For search command**: `CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.4`
+2. **For ask command**: `CENTIPEDE_ASK_FUNCTION_NAME_BOOST=0.5`
+3. **Lower phrase threshold**: `CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2`
+4. **Check function name extraction**: Verify your language parser is working correctly
+
+### Ask Command Providing Poor Context
+1. **Increase context chunks**: `CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50`
+2. **Enable semantic expansion**: `CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true`
+3. **Enable architectural search**: `CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true`
+4. **Lower score threshold**: `CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.05`
+5. **Increase semantic limit**: `CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=10`
+
+### Search Command Too Broad/Narrow
+1. **Too broad**: Increase `CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD` and decrease `CENTIPEDE_SEARCH_MAX_FINAL_RESULTS`
+2. **Too narrow**: Decrease `CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD` and increase `CENTIPEDE_SEARCH_MAX_FINAL_RESULTS`
+3. **Enable fuzzy earlier**: `CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=2`
 
 ## Default Values Reference
 
-For reference, here are all the default values used by the search system:
+For reference, here are all the default values used by both search systems:
 
+### Search Command Defaults
 ```yaml
 search:
   max_results: 15
-  similarity_threshold: 0.8
+  similarity_threshold: 0.7
   context_window: 10
-  max_context_chunks: 4
-  full_query_limit: 8
-  full_query_threshold: 0.2
-  keyword_limit: 3
-  keyword_threshold: 0.15
-  keyword_min_length: 4
-  max_keywords: 4
-  fallback_limit: 2
-  fallback_threshold: 0.1
-  phrase_search_threshold: 0.3
-  term_search_threshold: 0.15
-  fuzzy_search_threshold: 0.05
+  max_context_chunks: 12
+  full_query_limit: 12
+  full_query_threshold: 0.1
+  keyword_limit: 8
+  keyword_threshold: 0.08
+  keyword_min_length: 3
+  max_keywords: 6
+  fallback_limit: 4
+  fallback_threshold: 0.05
+  phrase_search_threshold: 0.15
+  term_search_threshold: 0.08
+  fuzzy_search_threshold: 0.03
   phrase_base_score: 0.8
   term_base_score: 0.4
   partial_base_score: 0.2
@@ -353,11 +605,57 @@ search:
   existing_result_boost: 0.1
   term_min_length: 3
   min_results_for_fuzzy: 5
-  max_final_results: 3
-  min_score_threshold: 0.2
+  max_final_results: 8
+  min_score_threshold: 0.4
+  include_called_functions: true
+  max_called_functions: 10
+  max_total_context_chunks: 10
 ```
 
-These defaults are designed to provide excellent results for most codebases while maintaining fast performance. Adjust them based on your specific needs and codebase characteristics.
+### Ask Command Defaults  
+```yaml
+ask:
+  max_results: 45
+  max_final_results: 12
+  max_context_chunks: 36
+  min_score_threshold: 0.08
+  phrase_search_threshold: 0.18
+  term_search_threshold: 0.09
+  fuzzy_search_threshold: 0.03
+  min_results_for_fuzzy: 2
+  function_name_boost: 0.3
+  enable_semantic_expansion: true
+  semantic_expansion_limit: 6
+  enable_architectural_search: true
+  architectural_search_limit: 4
+  include_called_functions: true
+  max_called_functions: 10
+  max_total_context_chunks: 15
+```
+
+### Shared Defaults (Used by Both Commands)
+```yaml
+# Base scoring (unless command-specific override)
+phrase_base_score: 0.8
+term_base_score: 0.4
+partial_base_score: 0.2
+exact_word_boost: 0.2
+frequency_boost: 0.1
+existing_result_boost: 0.1
+term_min_length: 3
+
+# Scoring adjustments (applied to both)
+scoring_adjustments:
+  phrase_boost: 0.1
+  term_baseline: 0.0
+  fuzzy_penalty: -0.05
+  semantic_penalty: -0.02
+  architectural_boost: 0.15
+```
+
+These defaults are optimized for different use cases:
+- **Search defaults**: Focused precision for direct code search
+- **Ask defaults**: Comprehensive context gathering for AI analysis
 
 ## Configuration Validation
 
@@ -376,24 +674,46 @@ You can create different configuration profiles for different use cases:
 
 **Development Profile** (`.env.dev`):
 ```bash
-CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=8
-CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
+# Search optimized for exploration
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=12
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
+CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=2
+
+# Ask optimized for comprehensive analysis
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50
+CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true
+CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=10
+
 CENTIPEDE_LOGGING_LEVEL=debug
 ```
 
 **Production Profile** (`.env.prod`):
 ```bash
-CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=3
-CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.3
+# Search optimized for precision and speed
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.5
+
+# Ask optimized for efficiency
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=25
+CENTIPEDE_ASK_MAX_FINAL_RESULTS=10
+
 CENTIPEDE_LOGGING_LEVEL=info
 ```
 
 **Research Profile** (`.env.research`):
 ```bash
-CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=10
+# Search with maximum exploration
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=15
 CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=1
 CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.01
-CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=8
+
+# Ask with maximum context gathering
+CENTIPEDE_ASK_MAX_FINAL_RESULTS=30
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=80
+CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.02
+CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true
+CENTIPEDE_ASK_SEMANTIC_EXPANSION_LIMIT=15
+CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true
 ```
 
 ### Project-Specific Optimization
@@ -401,18 +721,41 @@ CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=8
 Different codebases may benefit from different configurations:
 
 **Large Enterprise Codebase**:
-- Higher thresholds to filter noise
-- Focus on function name matching
-- Limit results for performance
+```bash
+# Search: Higher thresholds to filter noise
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.6
+CENTIPEDE_SEARCH_FUNCTION_NAME_BOOST=0.4
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=5
+
+# Ask: Focus on function-level analysis
+CENTIPEDE_ASK_FUNCTION_NAME_BOOST=0.5
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=30
+CENTIPEDE_ASK_ENABLE_ARCHITECTURAL_SEARCH=true
+```
 
 **Small Focused Project**:
-- Lower thresholds for broader results
-- Enable fuzzy search readily
-- Higher result limits
+```bash
+# Search: Lower thresholds for broader results
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
+CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=1
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=10
+
+# Ask: Comprehensive context for small codebase
+CENTIPEDE_ASK_MIN_SCORE_THRESHOLD=0.05
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=60
+CENTIPEDE_ASK_MAX_FINAL_RESULTS=20
+```
 
 **Documentation-Heavy Project**:
-- Boost phrase matching for documentation queries
-- Increase context chunks for AI
-- Lower function name boost
+```bash
+# Search: Boost phrase matching for documentation queries
+CENTIPEDE_SEARCH_PHRASE_BASE_SCORE=0.9
+CENTIPEDE_SEARCH_EXACT_WORD_BOOST=0.3
 
-The search system's flexibility allows you to optimize for your specific codebase characteristics and search patterns.
+# Ask: More context for documentation analysis
+CENTIPEDE_ASK_PHRASE_BASE_SCORE=0.9
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=50
+CENTIPEDE_ASK_ENABLE_SEMANTIC_EXPANSION=true
+```
+
+The search system's flexibility allows you to optimize both the `search` and `ask` commands independently for your specific codebase characteristics and usage patterns.

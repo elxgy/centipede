@@ -35,49 +35,94 @@
 
 ## Architecture Overview
 
+The project follows a clean, modular architecture with clear separation of concerns:
+
+```
+internal/search/      # Modular search package (unified interface)
+├── types.go         # Search interfaces and types
+├── orchestrator.go  # Strategy coordination
+├── scoring.go       # Scoring algorithms and merging
+├── phrase.go        # Exact phrase search strategy
+├── term.go          # Term-based search strategy
+├── fuzzy.go         # Fuzzy matching strategy
+└── semantic.go      # Semantic search strategy
+
+cmd/                 # Command-line interface
+├── search.go        # Uses search.PerformIntelligentSearch()
+├── ask.go           # Uses search.PerformAskSearch() 
+├── index.go         # Indexing operations
+└── main.go          # Entry point
+
+internal/
+├── ai/              # AI integration (Gemini)
+├── config/          # Configuration management
+├── crawler/         # Multi-language parsing
+├── engine/          # Core engine coordination
+├── indexer/         # Search indexing (Bleve)
+└── storage/         # Data persistence (SQLite)
+
+pkg/types/           # Enhanced data models
+└── chunk.go         # Rich CodeChunk structure
+```
+
+The modular search package provides a unified interface for both `search` and `ask` commands, ensuring consistent behavior and maintainability.
+
 ### Core Components
 
 1. **Crawler** (`internal/crawler/`)
    - File discovery and filtering based on config.
    - Language-specific parsers (Go AST, Tree-sitter for Python).
-   - Extracts functions into `CodeChunk` objects.
+   - Extracts functions into `CodeChunk` objects with rich metadata.
+   - Supports signatures, dependencies, complexity analysis, and semantic tagging.
 
 2. **Storage** (`internal/storage/`)
    - SQLite database layer using `sqlx`.
    - Persistence for `CodeChunk` and `FileMetadata`.
    - Handles incremental indexing logic by storing file hashes.
+   - Enhanced schema supporting rich metadata fields.
 
 3. **Indexer** (`internal/indexer/`)
    - Bleve search engine integration.
    - Full-text indexing of `CodeChunk` content.
-   - Provides search capabilities.
+   - Provides search capabilities with custom mapping.
 
-4. **AI** (`internal/ai/`)
+4. **Search** (`internal/search/`) **NEW MODULAR ARCHITECTURE**
+   - **types.go**: Search interfaces, result types, and scoring configurations
+   - **scoring.go**: Advanced multi-factor scoring algorithms with transparent reasoning
+   - **phrase.go**: Phrase search strategy for exact matches
+   - **term.go**: Term search strategy for individual keywords  
+   - **fuzzy.go**: Fuzzy search strategy for partial matches
+   - **semantic.go**: Semantic query generation and architectural search patterns
+   - **orchestrator.go**: High-level search coordination and result merging
+
+5. **AI** (`internal/ai/`)
    - Gemini API integration using official googleapis/go-genai v1.25.0.
    - Optimized thinking mode configuration for performance.
-   - Context-aware code explanation generation.
+   - Context-aware code explanation generation using modular search.
 
-5. **Configuration** (`internal/config/`)
+6. **Configuration** (`internal/config/`)
    - Centralized configuration management with Viper.
    - YAML config files with environment variable overrides.
    - Proper precedence order for configuration sources.
+   - 25+ configurable search parameters.
 
-6. **CLI** (`cmd/`)
+7. **CLI** (`cmd/`)
    - Cobra-based command-line interface with simplified structure.
    - `index` command for indexing with incremental updates.
-   - `search` command for querying the index with filters.
-   - `ask` command for AI-powered code explanations with multi-strategy search.
+   - `search` command for querying using modular search package.
+   - `ask` command for AI-powered explanations using modular search package.
+   - `common.go` for shared service initialization.
 
 ### Data Flow
 
 **Indexing:**
 `Source Code → Crawler → Storage (SQLite) → Indexer (Bleve)`
 
-**Searching:**
-`User Query → CLI (search) → Indexer (Bleve) → Storage (SQLite) → Results`
+**Searching (search command):**
+`User Query → CLI (search) → Search Package (orchestrator.go) → Multi-Strategy Search → Indexer (Bleve) → Storage (SQLite) → Results`
 
-**Asking:**
-`User Question → CLI (ask) → Multi-Strategy Search → Indexer (Bleve) → Storage (SQLite) → AI (Gemini 2.5 Flash) → Context-Aware Answer`
+**Asking (ask command):**
+`User Question → CLI (ask) → Search Package (orchestrator.go) → Multi-Strategy Search → Indexer (Bleve) → Storage (SQLite) → AI (Gemini 2.5 Flash) → Context-Aware Answer`
 
 ## Current Implementation Status
 
@@ -132,26 +177,41 @@
 - [x] Configuration documentation covering 25+ new parameters
 - [x] Search system architecture documentation with scoring explanations
 
+#### Phase 10: Modular Search Architecture ✅ COMPLETE
+- [x] Complete `internal/search/` package with 7 specialized modules
+- [x] Unified search interfaces used by both `ask` and `search` commands  
+- [x] Orchestrator pattern for high-level search coordination
+- [x] Enhanced data models with rich metadata support
+- [x] Clean separation of concerns and proper abstractions
+- [x] Single source of truth for search algorithms
+
 ### Advanced AI Search Strategy
 
-The `ask` command uses a sophisticated 3-layer search strategy to find relevant code context:
+The `ask` command uses the modular search package (`internal/search/`) with a sophisticated multi-strategy approach coordinated by the orchestrator:
 
-**Strategy 1: Full Question Search**
-- Searches the complete user question as-is
-- Effective when questions directly match code terminology
+**Strategy 1: Intelligent Search Orchestration**
+- Uses `search.PerformAskSearch()` from the modular search package
+- Coordinates multiple search strategies through the orchestrator pattern
+- Provides consistent, unified search behavior across commands
 
-**Strategy 2: Keyword Extraction & Search**
-- Intelligently extracts meaningful keywords from questions
-- Filters out stop words ("what", "is", "the", "how", etc.)
-- Searches each keyword individually and combines results
-- Adapts to different question phrasings and technical terms
+**Strategy 2: Multi-Strategy Search Execution**
+- **Phrase Search**: Exact phrase matching for precise queries via `phrase.go`
+- **Term Search**: Individual keyword searching via `term.go`  
+- **Fuzzy Search**: Fallback for partial matches via `fuzzy.go`
+- **Semantic Search**: Question intent analysis via `semantic.go`
 
-**Strategy 3: Fallback Pattern Search**
-- Uses common programming patterns if no specific results found
-- Searches terms like "main", "init", "create", "start", "run", "execute"
-- Prevents empty responses and provides relevant starting points
+**Strategy 3: Advanced Scoring and Merging**
+- Multi-factor weighted scoring via `scoring.go`
+- Intelligent result merging and deduplication
+- Score normalization to 0.0-1.0 range with transparent reasoning
+- Configurable scoring parameters for different question types
 
-This approach ensures questions like "what's the entry point" successfully find `main` functions, while "how does indexing work" locates relevant indexing code, regardless of exact terminology matches.
+**Strategy 4: Context Enhancement**
+- Function relationship analysis for comprehensive context
+- Called function discovery for better AI understanding
+- Result enhancement with related code chunks
+
+This modular approach ensures that questions like "what's the entry point" successfully find `main` functions, while "how does indexing work" locates relevant indexing code, with consistent behavior across both `search` and `ask` commands.
 
 ### Intelligent Search System Architecture
 

@@ -11,35 +11,14 @@ const (
 	// Default workers
 	DefaultWorkers = 4
 
-	// Default thresholds
-	DefaultSimilarityThreshold = 0.8
-	DefaultContextWindow       = 10
-
 	// Default search settings
 	DefaultSearchIncludeLocations = false
-
-	// Default AI Context Search settings
-	DefaultMaxContextChunks   = 4
-	DefaultFullQueryLimit     = 8
-	DefaultFullQueryThreshold = 0.2
-	DefaultKeywordLimit       = 3
-	DefaultKeywordThreshold   = 0.15
-	DefaultKeywordMinLength   = 4
-	DefaultMaxKeywords        = 4
-	DefaultFallbackLimit      = 2
-	DefaultFallbackThreshold  = 0.1
 
 	// Default Intelligent Search settings
 	DefaultPhraseSearchThreshold = 0.3
 	DefaultTermSearchThreshold   = 0.15
 	DefaultFuzzySearchThreshold  = 0.05
-	DefaultPhraseBaseScore       = 0.8
-	DefaultTermBaseScore         = 0.4
-	DefaultPartialBaseScore      = 0.2
 	DefaultFunctionNameBoost     = 0.2
-	DefaultExactWordBoost        = 0.2
-	DefaultFrequencyBoost        = 0.1
-	DefaultExistingResultBoost   = 0.1
 	DefaultTermMinLength         = 3
 	DefaultMinResultsForFuzzy    = 5
 	DefaultMaxFinalResults       = 3
@@ -48,24 +27,57 @@ const (
 	// Default Context Enhancement settings
 	DefaultIncludeCalledFunctions = true
 	DefaultMaxCalledFunctions     = 3
-	DefaultCalledFunctionDepth    = 1
 	DefaultMaxTotalContextChunks  = 8
 
+	// Default Ask Command settings
+	DefaultAskMaxResults              = 45
+	DefaultAskMaxFinalResults         = 12
+	DefaultAskMinScoreThreshold       = 0.08
+	DefaultAskPhraseSearchThreshold   = 0.18
+	DefaultAskTermSearchThreshold     = 0.09
+	DefaultAskFuzzySearchThreshold    = 0.03
+	DefaultAskMinResultsForFuzzy      = 2
+	DefaultAskFunctionNameBoost       = 0.3
+	DefaultAskTermMinLength           = 3
+	DefaultAskEnableSemanticExpansion = true
+	DefaultAskSemanticExpansionLimit  = 6
+
+	DefaultAskEnableArchitecturalSearch = true
+	DefaultAskArchitecturalSearchLimit  = 4
+
+	DefaultAskIncludeCalledFunctions = true
+	DefaultAskMaxCalledFunctions     = 8
+	DefaultAskMaxTotalContextChunks  = 15
+
+	// Default Scoring Adjustments for Search
+	DefaultSearchScoringPhraseBoost        = 0.1
+	DefaultSearchScoringTermBaseline       = 0.0
+	DefaultSearchScoringFuzzyPenalty       = -0.05
+	DefaultSearchScoringSemanticPenalty    = -0.02
+	DefaultSearchScoringArchitecturalBoost = 0.15
+
+	// Default Scoring Adjustments for Ask
+	DefaultAskScoringPhraseBoost        = 0.1
+	DefaultAskScoringTermBaseline       = 0.0
+	DefaultAskScoringFuzzyPenalty       = -0.05
+	DefaultAskScoringSemanticPenalty    = -0.02
+	DefaultAskScoringArchitecturalBoost = 0.15
+
 	// Default Index Mapping settings
-	DefaultIndexMappingDefaultAnalyzer      = "en"
-	DefaultIndexMappingContentFieldAnalyzer = "en"
+	DefaultIndexMappingDefaultAnalyzer       = "en"
+	DefaultIndexMappingContentFieldAnalyzer  = "en"
 	DefaultIndexMappingFuncNameFieldAnalyzer = "keyword"
-	DefaultIndexMappingLangFieldAnalyzer    = "keyword"
-	DefaultIndexMappingContentFieldName     = "content"
-	DefaultIndexMappingFuncNameFieldName    = "funcname"
-	DefaultIndexMappingLangFieldName        = "language"
-	DefaultIndexMappingEmbeddingFieldName   = "embedding"
-	DefaultIndexMappingCodeChunkDocName     = "CodeChunk"
+	DefaultIndexMappingLangFieldAnalyzer     = "keyword"
+	DefaultIndexMappingContentFieldName      = "content"
+	DefaultIndexMappingFuncNameFieldName     = "funcname"
+	DefaultIndexMappingLangFieldName         = "language"
+	DefaultIndexMappingEmbeddingFieldName    = "embedding"
+	DefaultIndexMappingCodeChunkDocName      = "CodeChunk"
 
 	// Default AI settings
-	DefaultModel          = "gemini-2.5-flash"
-	DefaultMaxTokens      = 8000
-	DefaultTemperature    = 0.1
+	DefaultModel          = "gemini-2.5-flash-lite"
+	DefaultMaxTokens      = 2000
+	DefaultTemperature    = 0.01
 	DefaultThinkingBudget = 0
 
 	// Default paths

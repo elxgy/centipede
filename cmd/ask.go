@@ -8,6 +8,7 @@ import (
 	"github.com/Cabritto-Corps/centipede/internal/ai"
 	"github.com/Cabritto-Corps/centipede/internal/config"
 	"github.com/Cabritto-Corps/centipede/internal/indexer"
+	"github.com/Cabritto-Corps/centipede/internal/search"
 	"github.com/Cabritto-Corps/centipede/internal/storage"
 	"github.com/Cabritto-Corps/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
@@ -24,29 +25,30 @@ var askCmd = &cobra.Command{
 
 		services, err := InitializeServices()
 		if err != nil {
-			return err
+			return fmt.Errorf("failed to initialize services: %w", err)
 		}
 		defer services.Close()
 
 		logrus.Info("Searching for relevant context...")
-		contextChunks, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Search)
+		contextChunks, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Ask)
 		if err != nil {
 			return fmt.Errorf("failed to find relevant context: %w", err)
 		}
 
-		if services.Config.Search.IncludeCalledFunctions {
-			var err error
-			contextChunks, err = enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Search)
+		if services.Config.Ask.IncludeCalledFunctions {
+			enhancedChunks, calledFunctionChunks, err := enhanceContextWithCalledFunctions(services.Store, contextChunks, services.Config.Ask)
 			if err != nil {
-				logrus.Warnf("Failed to enhance context with called functions: %v", err)
+				logrus.Debugf("Failed to enhance context with called functions: %v", err)
+			} else {
+				logrus.Infof("Enhanced context from %d to %d chunks (%d primary, %d called functions)",
+					len(contextChunks), len(enhancedChunks), len(contextChunks), len(calledFunctionChunks))
+				contextChunks = enhancedChunks
 			}
 		}
 
-		if len(contextChunks) > 0 {
-			logrus.Infof("Found %d relevant code chunks.", len(contextChunks))
-		}
+		logrus.Infof("Passing %d code chunks to AI for analysis.", len(contextChunks))
 
-		prompt := buildPrompt(question, contextChunks)
+		prompt := buildPromptWithCalledFunctions(question, contextChunks, []*types.CodeChunk{})
 		ctx := context.Background()
 		gemini, err := ai.CreateGeminiClient(ctx, services.Config.AI)
 		if err != nil {
@@ -67,56 +69,36 @@ var askCmd = &cobra.Command{
 	},
 }
 
-func buildPrompt(question string, chunks []*types.CodeChunk) string {
-	if len(chunks) == 0 {
-		return question
+func buildPromptWithCalledFunctions(question string, primaryChunks []*types.CodeChunk, calledChunks []*types.CodeChunk) string {
+	if len(primaryChunks) == 0 && len(calledChunks) == 0 {
+		return fmt.Sprintf("Question: %s\n\nNo relevant code found in the codebase.", question)
 	}
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
 	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
 
-	var primaryChunks []*types.CodeChunk
-	var calledChunks []*types.CodeChunk
-
-	primaryChunks = chunks
-	calledChunks = []*types.CodeChunk{}
-
 	if len(primaryChunks) > 0 {
-		sb.WriteString("## Primary Context (Most Relevant)\n")
-		sb.WriteString("---\n")
-		for _, chunk := range primaryChunks {
-			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
+		sb.WriteString("## Primary Code Context:\n\n")
+		for i, chunk := range primaryChunks {
+			sb.WriteString(fmt.Sprintf("### Code Snippet %d:\n", i+1))
+			sb.WriteString(fmt.Sprintf("**File:** %s\n", chunk.FilePath))
 			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
-
-			if len(chunk.FunctionsCalled) > 0 {
-				sb.WriteString(fmt.Sprintf("**Calls:** %s\n", strings.Join(chunk.FunctionsCalled, ", ")))
-			}
-
-			language := chunk.Language
-			if language == "" {
-				language = "go"
-			}
-
-			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			sb.WriteString(fmt.Sprintf("**Lines:** %d-%d\n\n", chunk.StartLine, chunk.EndLine))
+			sb.WriteString("```" + chunk.Language + "\n")
 			sb.WriteString(chunk.Content)
 			sb.WriteString("\n```\n\n")
 		}
 	}
 
 	if len(calledChunks) > 0 {
-		sb.WriteString("## Supporting Context (Called Functions)\n")
-		sb.WriteString("---\n")
-		for _, chunk := range calledChunks {
-			sb.WriteString(fmt.Sprintf("**File:** %s (Lines: %d-%d)\n", chunk.FilePath, chunk.StartLine, chunk.EndLine))
+		sb.WriteString("## Related Called Functions:\n\n")
+		for i, chunk := range calledChunks {
+			sb.WriteString(fmt.Sprintf("### Related Function %d:\n", i+1))
+			sb.WriteString(fmt.Sprintf("**File:** %s\n", chunk.FilePath))
 			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
-
-			language := chunk.Language
-			if language == "" {
-				language = "go"
-			}
-
-			sb.WriteString(fmt.Sprintf("```%s\n", language))
+			sb.WriteString(fmt.Sprintf("**Lines:** %d-%d\n\n", chunk.StartLine, chunk.EndLine))
+			sb.WriteString("```" + chunk.Language + "\n")
 			sb.WriteString(chunk.Content)
 			sb.WriteString("\n```\n\n")
 		}
@@ -130,130 +112,57 @@ func buildPrompt(question string, chunks []*types.CodeChunk) string {
 	return sb.String()
 }
 
-func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
-	var allIds []string
-	seenIds := make(map[string]bool)
-
-	ids, err := idx.SearchWithLimit(question, searchCfg.FullQueryLimit, searchCfg.FullQueryThreshold)
+func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig) ([]*types.CodeChunk, error) {
+	searchResults, err := search.PerformAskSearch(idx, store, question, askCfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to perform full question search: %w", err)
+		return nil, fmt.Errorf("failed to perform ask search: %w", err)
 	}
-	for _, id := range ids {
-		if !seenIds[id] {
-			allIds = append(allIds, id)
-			seenIds[id] = true
+
+	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
+		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		expandedResults, err := search.PerformSemanticSearch(idx, store, question, askScoringCfg, askCfg.MaxResults, askCfg.SemanticExpansionLimit, askCfg.TermMinLength)
+		if err == nil {
+			searchResults = append(searchResults, expandedResults...)
 		}
 	}
 
-	maxFromKeywords := searchCfg.KeywordLimit
-	if len(allIds) >= 4 {
-		maxFromKeywords = 1
-	}
-
-	words := extractKeywords(question, searchCfg.KeywordMinLength, searchCfg.MaxKeywords)
-	keywordResults := 0
-	for _, word := range words {
-		if keywordResults >= maxFromKeywords {
-			continue
+	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
+		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		overviewResults, err := search.PerformArchitecturalSearch(idx, store, askScoringCfg, askCfg.MaxResults, askCfg.ArchitecturalSearchLimit, askCfg.TermMinLength)
+		if err == nil {
+			searchResults = append(searchResults, overviewResults...)
 		}
-		ids, err := idx.SearchWithLimit(word, searchCfg.KeywordLimit, searchCfg.KeywordThreshold)
-		if err != nil {
-			logrus.Debugf("Search failed for keyword '%s': %v", word, err)
-			continue
-		}
-		addedFromThisWord := 0
-		for _, id := range ids {
-			if !seenIds[id] && addedFromThisWord < 1 {
-				allIds = append(allIds, id)
-				seenIds[id] = true
-				keywordResults++
-				addedFromThisWord++
-			}
-		}
-	}
-
-	if len(allIds) < 2 {
-		commonPatterns := []string{"main", "init", "new", "create", "start", "run"}
-		for _, pattern := range commonPatterns {
-			ids, err := idx.SearchWithLimit(pattern, searchCfg.FallbackLimit, searchCfg.FallbackThreshold)
-			if err != nil {
-				continue
-			}
-			addedFromPattern := 0
-			for _, id := range ids {
-				if !seenIds[id] && addedFromPattern < 1 {
-					seenIds[id] = true
-					addedFromPattern++
-				}
-			}
-			if len(allIds) >= 3 {
-				break
-			}
-		}
-	}
-
-	maxResults := searchCfg.MaxContextChunks
-	if len(allIds) > maxResults {
-		allIds = allIds[:maxResults]
 	}
 
 	var contextChunks []*types.CodeChunk
-	if len(allIds) > 0 {
-		contextChunks, err = store.GetChunksByIDs(allIds)
-		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve chunks from storage: %w", err)
-		}
-
-		if searchCfg.IncludeCalledFunctions {
-			contextChunks, err = enhanceContextWithCalledFunctions(store, contextChunks, searchCfg)
-			if err != nil {
-				logrus.Debugf("Failed to enhance context with called functions: %v", err)
-			}
-		}
-	} else {
-		logrus.Info("No specific code context found. Asking AI directly.")
+	for _, result := range searchResults {
+		contextChunks = append(contextChunks, result.Chunk)
 	}
 
 	return contextChunks, nil
 }
 
-func extractKeywords(question string, minLength int, maxKeywords int) []string {
+func isArchitecturalQuestion(question string) bool {
+	questionLower := strings.ToLower(question)
 
-	question = strings.ToLower(question)
-
-	stopWords := map[string]bool{
-		"what": true, "is": true, "the": true, "of": true, "how": true, "does": true,
-		"do": true, "can": true, "will": true, "where": true, "when": true, "why": true,
-		"who": true, "which": true, "this": true, "that": true, "these": true, "those": true,
-		"a": true, "an": true, "and": true, "or": true, "but": true, "in": true, "on": true,
-		"at": true, "to": true, "for": true, "with": true, "by": true, "from": true,
-		"up": true, "about": true, "into": true, "through": true, "during": true,
-		"before": true, "after": true, "above": true, "below": true, "between": true,
-		"work": true, "works": true, "code": true, "function": true, "method": true,
+	architecturalPatterns := []string{
+		"what does", "what is", "how does", "overview", "purpose", "architecture",
+		"structure", "entry point", "main function", "application", "program",
+		"workflow", "components", "design", "organization",
 	}
 
-	words := strings.FieldsFunc(question, func(c rune) bool {
-		return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
-	})
-
-	var keywords []string
-	for _, word := range words {
-		word = strings.TrimSpace(word)
-		if len(word) > minLength && !stopWords[word] {
-			keywords = append(keywords, word)
+	for _, pattern := range architecturalPatterns {
+		if strings.Contains(questionLower, pattern) {
+			return true
 		}
 	}
 
-	if len(keywords) > maxKeywords {
-		keywords = keywords[:maxKeywords]
-	}
-
-	return keywords
+	return false
 }
 
-func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, searchCfg config.SearchConfig) ([]*types.CodeChunk, error) {
+func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*types.CodeChunk, askCfg config.AskConfig) ([]*types.CodeChunk, []*types.CodeChunk, error) {
 	if len(primaryChunks) == 0 {
-		return primaryChunks, nil
+		return primaryChunks, []*types.CodeChunk{}, nil
 	}
 
 	var allCalledFunctions []string
@@ -271,11 +180,11 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 
 	if len(allCalledFunctions) == 0 {
 		logrus.Debug("No called functions found to enhance context")
-		return primaryChunks, nil
+		return primaryChunks, []*types.CodeChunk{}, nil
 	}
 
-	if len(allCalledFunctions) > searchCfg.MaxCalledFunctions {
-		allCalledFunctions = allCalledFunctions[:searchCfg.MaxCalledFunctions]
+	if len(allCalledFunctions) > askCfg.MaxCalledFunctions {
+		allCalledFunctions = allCalledFunctions[:askCfg.MaxCalledFunctions]
 	}
 
 	logrus.Debugf("Searching for %d called functions: %v", len(allCalledFunctions), allCalledFunctions)
@@ -283,7 +192,7 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 	calledChunks, err := store.GetChunksByFunctionNames(allCalledFunctions)
 	if err != nil {
 		logrus.Warnf("Failed to retrieve called function chunks: %v", err)
-		return primaryChunks, fmt.Errorf("failed to retrieve called function chunks: %w", err)
+		return primaryChunks, []*types.CodeChunk{}, fmt.Errorf("failed to retrieve called function chunks: %w", err)
 	}
 
 	logrus.Debugf("Retrieved %d chunks for called functions", len(calledChunks))
@@ -300,28 +209,19 @@ func enhanceContextWithCalledFunctions(store storage.Storage, primaryChunks []*t
 		}
 	}
 
-	enhancedChunks := make([]*types.CodeChunk, 0, len(primaryChunks)+len(filteredCalledChunks))
-	seenChunkIds := make(map[string]bool)
+	enhancedChunks := append(primaryChunks, filteredCalledChunks...)
 
-	for _, chunk := range primaryChunks {
-		if !seenChunkIds[chunk.ID] {
-			enhancedChunks = append(enhancedChunks, chunk)
-			seenChunkIds[chunk.ID] = true
+	if len(enhancedChunks) > askCfg.MaxTotalContextChunks {
+		enhancedChunks = enhancedChunks[:askCfg.MaxTotalContextChunks]
+		if len(filteredCalledChunks) > 0 {
+			maxCalledToInclude := askCfg.MaxTotalContextChunks - len(primaryChunks)
+			if maxCalledToInclude > 0 && maxCalledToInclude < len(filteredCalledChunks) {
+				filteredCalledChunks = filteredCalledChunks[:maxCalledToInclude]
+			}
 		}
 	}
 
-	for _, chunk := range filteredCalledChunks {
-		if !seenChunkIds[chunk.ID] {
-			enhancedChunks = append(enhancedChunks, chunk)
-			seenChunkIds[chunk.ID] = true
-		}
-	}
-
-	if len(enhancedChunks) > searchCfg.MaxTotalContextChunks {
-		enhancedChunks = enhancedChunks[:searchCfg.MaxTotalContextChunks]
-	}
-
-	return enhancedChunks, nil
+	return enhancedChunks, filteredCalledChunks, nil
 }
 
 func init() {
