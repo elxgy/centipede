@@ -1,6 +1,7 @@
 package search
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
@@ -17,17 +18,7 @@ type ScoreResult struct {
 	Components        map[string]float64
 }
 
-func CalculateScore(chunk types.Chunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
-	switch c := chunk.(type) {
-	case *types.CodeChunk:
-		return calculateCodeChunkScore(c, originalQuery, queryLower, queryTerms, cfg, isPhraseMatch, termMinLength)
-	case *types.ContextChunk:
-		return calculateContextChunkScore(c, originalQuery, queryLower, queryTerms, cfg, isPhraseMatch, termMinLength)
-	}
-	return ScoreResult{}
-}
-
-func calculateCodeChunkScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
+func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
 	chunkContent := strings.ToLower(chunk.Content)
 	chunkFuncName := strings.ToLower(chunk.FuncName)
 	chunkFullText := chunkContent + " " + chunkFuncName
@@ -76,51 +67,47 @@ func calculateCodeChunkScore(chunk *types.CodeChunk, originalQuery, queryLower s
 		result.TotalScore += coverageScore
 	}
 
-
-	if result.TotalScore > 1.0 {
-		result.TotalScore = 1.0
-	}
-
-	return result
-}
-
-func calculateContextChunkScore(chunk *types.ContextChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
-	chunkContent := strings.ToLower(chunk.Content)
-	result := ScoreResult{
-		Components: make(map[string]float64),
-	}
-
-	const (
-		phraseMatchWeight   = 0.50
-		queryCoverageWeight = 0.50
-	)
-
-	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkContent, queryLower) {
-		result.ExactPhraseMatch = true
-		phraseScore := phraseMatchWeight
-		result.Components["exact_phrase"] = phraseScore
-		result.TotalScore += phraseScore
-	}
-
-	validTerms := 0
-	foundTerms := 0
 	for _, term := range queryTerms {
 		if len(term) >= termMinLength {
-			validTerms++
-			if strings.Contains(chunkContent, term) {
-				foundTerms++
+			if isExactWordMatch(chunkFullText, term) {
+				result.ExactWordMatches++
+			} else if strings.Contains(chunkFullText, term) {
+				result.PartialMatches++
 			}
 		}
 	}
 
-	if validTerms > 0 {
-		result.QueryCoverage = float64(foundTerms) / float64(validTerms)
-		coverageScore := result.QueryCoverage * queryCoverageWeight
-		result.Components["query_coverage"] = coverageScore
-		result.TotalScore += coverageScore
+	if len(queryTerms) > 0 {
+		exactWordRatio := float64(result.ExactWordMatches) / float64(len(queryTerms))
+		exactWordScore := exactWordRatio * exactWordWeight
+		result.Components["exact_words"] = exactWordScore
+		result.TotalScore += exactWordScore
 	}
 
-	result.TotalScore *= cfg.GetContextChunkBoost()
+	for _, term := range queryTerms {
+		if len(term) >= termMinLength {
+			result.TermFrequency += strings.Count(chunkFullText, term)
+		}
+	}
+
+	if result.TermFrequency > 0 {
+		const frequencyNormalizationFactor = 10.0
+		freqScore := float64(result.TermFrequency) / frequencyNormalizationFactor
+		if freqScore > 1.0 {
+			freqScore = 1.0
+		}
+		freqScore *= termFrequencyWeight
+		result.Components["term_frequency"] = freqScore
+		result.TotalScore += freqScore
+	}
+
+	const lengthBonusQueryThreshold = 10
+	const lengthBonusCoverageThreshold = 0.8
+	if len(originalQuery) > lengthBonusQueryThreshold && result.QueryCoverage > lengthBonusCoverageThreshold {
+		lengthBonus := lengthBonusWeight
+		result.Components["length_bonus"] = lengthBonus
+		result.TotalScore += lengthBonus
+	}
 
 	if result.TotalScore > 1.0 {
 		result.TotalScore = 1.0
@@ -129,29 +116,43 @@ func calculateContextChunkScore(chunk *types.ContextChunk, originalQuery, queryL
 	return result
 }
 
-func BuildReasonString(chunk types.Chunk, queryLower string, queryTerms []string, scoreResult ScoreResult) string {
-	switch chunk.(type) {
-	case *types.CodeChunk:
-		var reasons []string
-		if scoreResult.FunctionNameMatch {
-			reasons = append(reasons, "function name match")
-		}
-		if scoreResult.ExactPhraseMatch {
-			reasons = append(reasons, "exact phrase")
-		}
-		if scoreResult.QueryCoverage > 0.8 {
-			reasons = append(reasons, "high coverage")
-		} else if scoreResult.QueryCoverage > 0.5 {
-			reasons = append(reasons, "good coverage")
-		}
-		if len(reasons) == 0 {
-			return "partial match"
-		}
-		return strings.Join(reasons, " + ")
-	case *types.ContextChunk:
-		return "file context match"
+func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []string, scoreResult ScoreResult) string {
+	var reasons []string
+
+	if scoreResult.FunctionNameMatch {
+		reasons = append(reasons, "function name match")
 	}
-	return "match"
+
+	if scoreResult.ExactPhraseMatch {
+		reasons = append(reasons, "exact phrase")
+	}
+
+	if scoreResult.ExactWordMatches > 0 {
+		if scoreResult.ExactWordMatches == 1 {
+			reasons = append(reasons, "exact word match")
+		} else {
+			reasons = append(reasons, fmt.Sprintf("%d exact words", scoreResult.ExactWordMatches))
+		}
+	}
+
+	if scoreResult.TermFrequency > scoreResult.ExactWordMatches {
+		reasons = append(reasons, fmt.Sprintf("%d term occurrences", scoreResult.TermFrequency))
+	}
+
+	const highCoverageThreshold = 0.8
+	const goodCoverageThreshold = 0.5
+
+	if scoreResult.QueryCoverage > highCoverageThreshold {
+		reasons = append(reasons, "high coverage")
+	} else if scoreResult.QueryCoverage > goodCoverageThreshold {
+		reasons = append(reasons, "good coverage")
+	}
+
+	if len(reasons) == 0 {
+		reasons = append(reasons, "partial match")
+	}
+
+	return strings.Join(reasons, " + ")
 }
 
 func ApplySearchTypeAdjustment(score float64, searchType string, cfg ScoringConfig) float64 {

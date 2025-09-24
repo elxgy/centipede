@@ -19,7 +19,6 @@ type ScoringConfig interface {
 	GetTermSearchThreshold() float64
 	GetFuzzySearchThreshold() float64
 	GetScoringAdjustments() config.ScoringAdjustments
-	GetContextChunkBoost() float64
 }
 
 type SearchScoringConfig struct {
@@ -50,10 +49,6 @@ func (c SearchScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
 	return c.ScoringAdjustments
 }
 
-func (c SearchScoringConfig) GetContextChunkBoost() float64 {
-	return c.ContextChunkBoost
-}
-
 type AskScoringConfig struct {
 	config.AskConfig
 }
@@ -80,8 +75,4 @@ func (c AskScoringConfig) GetFuzzySearchThreshold() float64 {
 
 func (c AskScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
 	return c.ScoringAdjustments
-}
-
-func (c AskScoringConfig) GetContextChunkBoost() float64 {
-	return c.ContextChunkBoost
 }

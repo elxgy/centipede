@@ -1,13 +1,12 @@
 package crawler
 
 import (
-	"bytes"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
-	"sort"
+	"strings"
 	"time"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
@@ -28,52 +27,10 @@ func (p *GoParser) Parse(filePath string) ([]types.Chunk, error) {
 		return nil, err
 	}
 
+	lines := strings.Split(string(content), "\n")
 	var chunks []types.Chunk
-	var funcNodes []*ast.FuncDecl
-
-	ast.Inspect(file, func(n ast.Node) bool {
-		if fn, ok := n.(*ast.FuncDecl); ok {
-			funcNodes = append(funcNodes, fn)
-		}
-		return true
-	})
-
-	// Extract CodeChunks
-	for _, fn := range funcNodes {
-		startPos := fset.Position(fn.Pos()).Offset
-		endPos := fset.Position(fn.End()).Offset
-
-		if startPos < 0 || endPos < 0 || startPos >= endPos || endPos > len(content) {
-			continue
-		}
-
-		chunkContent := content[startPos:endPos]
-
-		var doc string
-		if fn.Doc != nil {
-			doc = fn.Doc.Text()
-		}
-
-		functionsCalled := extractFunctionCalls(fn)
-
-		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, fset.Position(fn.Pos()).Line)
-		codeChunk := &types.CodeChunk{
-			ID:              id,
-			FilePath:        filePath,
-			FuncName:        fn.Name.Name,
-			StartLine:       fset.Position(fn.Pos()).Line,
-			EndLine:         fset.Position(fn.End()).Line,
-			Content:         string(chunkContent),
-			FunctionsCalled: functionsCalled,
-			Language:        "go",
-			Package:         file.Name.Name,
-			DocString:       doc,
-			IndexedAt:       time.Now(),
-		}
-		chunks = append(chunks, codeChunk)
-	}
-
-	// Extract ContextChunk
+	var funcChunks []*types.CodeChunk
+	
 	var imports []string
 	for _, i := range file.Imports {
 		imports = append(imports, i.Path.Value)
@@ -84,54 +41,64 @@ func (p *GoParser) Parse(filePath string) ([]types.Chunk, error) {
 		fileComments = file.Doc.Text()
 	}
 
-	contextContent := getContextContent(content, fset, funcNodes)
+	// Placeholder for content outside functions
+	// A more sophisticated approach would be to subtract function bodies from the total file content.
+	contextContent := string(content) // Simple approach for now
 
 	contextChunk := &types.ContextChunk{
 		ID:           uuid.New().String(),
 		FilePath:     filePath,
 		Language:     "go",
-		Content:      string(contextContent),
+		Content:      contextContent,
 		Imports:      imports,
 		FileComments: fileComments,
 		IndexedAt:    time.Now(),
 	}
 	chunks = append(chunks, contextChunk)
 
-	return chunks, nil
-}
+	ast.Inspect(file, func(n ast.Node) bool {
+		fn, ok := n.(*ast.FuncDecl)
+		if !ok {
+			return true
+		}
 
-func getContextContent(fileContent []byte, fset *token.FileSet, funcs []*ast.FuncDecl) []byte {
-	if len(funcs) == 0 {
-		return fileContent
-	}
+		startLine := fset.Position(fn.Pos()).Line
+		endLine := fset.Position(fn.End()).Line
 
-	type span struct{ start, end int }
-	var funcSpans []span
-	for _, fn := range funcs {
-		funcSpans = append(funcSpans, span{
-			start: fset.Position(fn.Pos()).Offset,
-			end:   fset.Position(fn.End()).Offset,
-		})
-	}
+		if startLine == 0 || endLine == 0 || startLine > endLine {
+			return true
+		}
 
-	sort.Slice(funcSpans, func(i, j int) bool {
-		return funcSpans[i].start < funcSpans[j].start
+		chunkContent := strings.Join(lines[startLine-1:endLine], "\n")
+
+		var doc string
+		if fn.Doc != nil {
+			doc = fn.Doc.Text()
+		}
+
+		functionsCalled := extractFunctionCalls(fn)
+
+		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
+		codeChunk := &types.CodeChunk{
+			ID:              id,
+			FilePath:        filePath,
+			FuncName:        fn.Name.Name,
+			StartLine:       startLine,
+			EndLine:         endLine,
+			Content:         chunkContent,
+			FunctionsCalled: functionsCalled,
+			Language:        "go",
+			Package:         file.Name.Name,
+			DocString:       doc,
+			IndexedAt:       time.Now(),
+		}
+		funcChunks = append(funcChunks, codeChunk)
+		chunks = append(chunks, codeChunk)
+
+		return true
 	})
 
-	var contextBytes bytes.Buffer
-	lastEnd := 0
-	for _, s := range funcSpans {
-		if s.start > lastEnd {
-			contextBytes.Write(fileContent[lastEnd:s.start])
-		}
-		lastEnd = s.end
-	}
-
-	if lastEnd < len(fileContent) {
-		contextBytes.Write(fileContent[lastEnd:])
-	}
-
-	return contextBytes.Bytes()
+	return chunks, nil
 }
 
 func extractFunctionCalls(fn *ast.FuncDecl) []string {

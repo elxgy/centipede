@@ -67,7 +67,6 @@ type SearchConfig struct {
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
 	// Search Type Scoring Adjustments
 	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
-	ContextChunkBoost  float64            `mapstructure:"context_chunk_boost"`
 }
 
 // AskConfig holds ask command specific configuration
@@ -93,7 +92,6 @@ type AskConfig struct {
 	MaxTotalContextChunks     int  `mapstructure:"max_total_context_chunks"`
 	// Search Type Scoring Adjustments
 	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
-	ContextChunkBoost  float64            `mapstructure:"context_chunk_boost"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
@@ -223,7 +221,6 @@ func setDefaults() {
 	viper.SetDefault("search.scoring_adjustments.fuzzy_penalty", DefaultSearchScoringFuzzyPenalty)
 	viper.SetDefault("search.scoring_adjustments.semantic_penalty", DefaultSearchScoringSemanticPenalty)
 	viper.SetDefault("search.scoring_adjustments.architectural_boost", DefaultSearchScoringArchitecturalBoost)
-	viper.SetDefault("search.context_chunk_boost", DefaultSearchContextChunkBoost)
 
 	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
 	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
@@ -249,7 +246,6 @@ func setDefaults() {
 	viper.SetDefault("ask.scoring_adjustments.fuzzy_penalty", DefaultAskScoringFuzzyPenalty)
 	viper.SetDefault("ask.scoring_adjustments.semantic_penalty", DefaultAskScoringSemanticPenalty)
 	viper.SetDefault("ask.scoring_adjustments.architectural_boost", DefaultAskScoringArchitecturalBoost)
-	viper.SetDefault("ask.context_chunk_boost", DefaultAskContextChunkBoost)
 
 	viper.SetDefault("ai.model", DefaultModel)
 	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)
