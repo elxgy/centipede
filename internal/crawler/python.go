@@ -1,9 +1,11 @@
 package crawler
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"time"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
@@ -29,75 +31,97 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 	}
 
 	var chunks []types.Chunk
+	var funcNodes []*sitter.Node
 
-	// Extract file-level context
-	imports := extractPythonImports(tree.RootNode(), content)
-	contextChunk := &types.ContextChunk{
-		ID:           uuid.New().String(),
-		FilePath:     filePath,
-		Language:     "python",
-		Content:      string(content), // Simple approach for now
-		Imports:      imports,
-		IndexedAt:    time.Now(),
-	}
-	chunks = append(chunks, contextChunk)
-
-	// Extract functions
-	funcQuery, err := sitter.NewQuery([]byte(`
-		(function_definition
-			name: (identifier) @name)
-			@function
-	`), python.GetLanguage())
+	// Find all function definitions
+	funcQuery, err := sitter.NewQuery([]byte(`(function_definition) @function`), python.GetLanguage())
 	if err != nil {
 		return nil, err
 	}
-
 	qc := sitter.NewQueryCursor()
 	qc.Exec(funcQuery, tree.RootNode())
-
 	for {
 		m, ok := qc.NextMatch()
 		if !ok {
 			break
 		}
-		m = qc.FilterPredicates(m, content)
-
-		var funcName string
-		var funcNode *sitter.Node
-
-		for _, c := range m.Captures {
-			captureName := funcQuery.CaptureNameForId(c.Index)
-			if captureName == "name" {
-				funcName = c.Node.Content(content)
-			} else if captureName == "function" {
-				funcNode = c.Node
-			}
-		}
-
-		if funcNode != nil && funcName != "" {
-			startLine := int(funcNode.StartPoint().Row) + 1
-			endLine := int(funcNode.EndPoint().Row) + 1
-			funcContent := funcNode.Content(content)
-
-			functionsCalled := extractPythonFunctionCalls(funcNode, content)
-
-			id := fmt.Sprintf("%s:%s@%d", filePath, funcName, startLine)
-			codeChunk := &types.CodeChunk{
-				ID:              id,
-				FilePath:        filePath,
-				FuncName:        funcName,
-				StartLine:       startLine,
-				EndLine:         endLine,
-				Content:         funcContent,
-				FunctionsCalled: functionsCalled,
-				Language:        "python",
-				IndexedAt:       time.Now(),
-			}
-			chunks = append(chunks, codeChunk)
-		}
+		funcNodes = append(funcNodes, m.Captures[0].Node)
 	}
 
+	// Create CodeChunks
+	for _, funcNode := range funcNodes {
+		nameNode := funcNode.ChildByFieldName("name")
+		if nameNode == nil {
+			continue
+		}
+		funcName := nameNode.Content(content)
+		startLine := int(funcNode.StartPoint().Row) + 1
+		endLine := int(funcNode.EndPoint().Row) + 1
+		funcContent := funcNode.Content(content)
+
+		functionsCalled := extractPythonFunctionCalls(funcNode, content)
+
+		id := fmt.Sprintf("%s:%s@%d", filePath, funcName, startLine)
+		codeChunk := &types.CodeChunk{
+			ID:              id,
+			FilePath:        filePath,
+			FuncName:        funcName,
+			StartLine:       startLine,
+			EndLine:         endLine,
+			Content:         funcContent,
+			FunctionsCalled: functionsCalled,
+			Language:        "python",
+			IndexedAt:       time.Now(),
+		}
+		chunks = append(chunks, codeChunk)
+	}
+
+	// Create ContextChunk
+	imports := extractPythonImports(tree.RootNode(), content)
+	contextContent := getPythonContextContent(content, funcNodes)
+
+	contextChunk := &types.ContextChunk{
+		ID:           uuid.New().String(),
+		FilePath:     filePath,
+		Language:     "python",
+		Content:      string(contextContent),
+		Imports:      imports,
+		IndexedAt:    time.Now(),
+	}
+	chunks = append(chunks, contextChunk)
+
 	return chunks, nil
+}
+
+func getPythonContextContent(fileContent []byte, funcNodes []*sitter.Node) []byte {
+	if len(funcNodes) == 0 {
+		return fileContent
+	}
+
+	type span struct{ start, end uint32 }
+	var funcSpans []span
+	for _, node := range funcNodes {
+		funcSpans = append(funcSpans, span{start: node.StartByte(), end: node.EndByte()})
+	}
+
+	sort.Slice(funcSpans, func(i, j int) bool {
+		return funcSpans[i].start < funcSpans[j].start
+	})
+
+	var contextBytes bytes.Buffer
+	var lastEnd uint32 = 0
+	for _, s := range funcSpans {
+		if s.start > lastEnd {
+			contextBytes.Write(fileContent[lastEnd:s.start])
+		}
+		lastEnd = s.end
+	}
+
+	if lastEnd < uint32(len(fileContent)) {
+		contextBytes.Write(fileContent[lastEnd:])
+	}
+
+	return contextBytes.Bytes()
 }
 
 func extractPythonImports(root *sitter.Node, content []byte) []string {
@@ -144,27 +168,14 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 	seen := make(map[string]bool)
 
 	callQuery, err := sitter.NewQuery([]byte(`
-		; Simple function calls
-		(call
-			function: (identifier) @function_name)
-		
-		; Method calls on objects (obj.method())
 		(call
 			function: (attribute
-				object: (identifier) @object
-				attribute: (identifier) @method))
-		
-		; Chained method calls (obj.attr.method())
+				object: [ (identifier) (attribute) ] @object
+				attribute: (identifier) @method)
+		)
 		(call
-			function: (attribute
-				object: (attribute) @nested_object
-				attribute: (identifier) @method))
-		
-		; Module function calls (module.function())
-		(call
-			function: (attribute
-				object: (identifier) @module
-				attribute: (identifier) @function))
+			function: (identifier) @function_name
+		)
 	`), python.GetLanguage())
 	if err != nil {
 		return calls
@@ -180,12 +191,7 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 		}
 		m = qc.FilterPredicates(m, content)
 
-		var funcName string
-		var objName string
-		var methodName string
-		var moduleName string
-		var nestedObj string
-
+		var funcName, objName, methodName string
 		for _, c := range m.Captures {
 			captureName := callQuery.CaptureNameForId(c.Index)
 			switch captureName {
@@ -195,51 +201,19 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 				objName = c.Node.Content(content)
 			case "method":
 				methodName = c.Node.Content(content)
-			case "module":
-				moduleName = c.Node.Content(content)
-			case "function":
-				funcName = c.Node.Content(content)
-			case "nested_object":
-				nestedObj = c.Node.Content(content)
 			}
 		}
 
-		if funcName != "" && moduleName != "" {
-			qualifiedName := moduleName + "." + funcName
-			if !seen[qualifiedName] {
-				calls = append(calls, qualifiedName)
-				seen[qualifiedName] = true
-			}
-			if !seen[funcName] {
-				calls = append(calls, funcName)
-				seen[funcName] = true
-			}
-		} else if objName != "" && methodName != "" {
-			qualifiedName := objName + "." + methodName
-			if !seen[qualifiedName] {
-				calls = append(calls, qualifiedName)
-				seen[qualifiedName] = true
-			}
-			if !seen[methodName] {
-				calls = append(calls, methodName)
-				seen[methodName] = true
-			}
-		} else if nestedObj != "" && methodName != "" {
-			nestedContent := nestedObj
-			qualifiedName := nestedContent + "." + methodName
-			if !seen[qualifiedName] {
-				calls = append(calls, qualifiedName)
-				seen[qualifiedName] = true
-			}
-			if !seen[methodName] {
-				calls = append(calls, methodName)
-				seen[methodName] = true
-			}
+		var call string
+		if objName != "" && methodName != "" {
+			call = objName + "." + methodName
 		} else if funcName != "" {
-			if !seen[funcName] {
-				calls = append(calls, funcName)
-				seen[funcName] = true
-			}
+			call = funcName
+		}
+
+		if call != "" && !seen[call] {
+			calls = append(calls, call)
+			seen[call] = true
 		}
 	}
 

@@ -1,6 +1,9 @@
 package config
 
 const (
+	DefaultSearchContextChunkBoost = 0.3
+	DefaultAskContextChunkBoost    = 0.2
+
 	// Default file sizes
 	DefaultMaxFileSize = 1 * 1024 * 1024 // 1MB
 
