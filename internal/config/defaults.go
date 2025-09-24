@@ -55,6 +55,7 @@ const (
 	DefaultSearchScoringFuzzyPenalty       = -0.05
 	DefaultSearchScoringSemanticPenalty    = -0.02
 	DefaultSearchScoringArchitecturalBoost = 0.15
+	DefaultSearchScoringContextPenalty     = -0.3 // Penalty for matches in file-level context
 
 	// Default Scoring Adjustments for Ask
 	DefaultAskScoringPhraseBoost        = 0.1

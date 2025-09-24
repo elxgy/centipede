@@ -112,10 +112,41 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 		return nil, fmt.Errorf("failed to perform ask search: %w", err)
 	}
 
-	// The semantic/architectural searches are not yet updated to the new model.
-	// We will rely on the enriched PerformAskSearch for now.
+	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
+		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		expandedResults, err := search.PerformSemanticSearch(idx, store, question, askScoringCfg, askCfg.MaxResults, askCfg.SemanticExpansionLimit, askCfg.TermMinLength)
+		if err == nil {
+			searchResults = append(searchResults, expandedResults...)
+		}
+	}
+
+	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
+		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		overviewResults, err := search.PerformArchitecturalSearch(idx, store, askScoringCfg, askCfg.MaxResults, askCfg.ArchitecturalSearchLimit, askCfg.TermMinLength)
+		if err == nil {
+			searchResults = append(searchResults, overviewResults...)
+		}
+	}
 
 	return searchResults, nil
+}
+
+func isArchitecturalQuestion(question string) bool {
+	questionLower := strings.ToLower(question)
+
+	architecturalPatterns := []string{
+		"what does", "what is", "how does", "overview", "purpose", "architecture",
+		"structure", "entry point", "main function", "application", "program",
+		"workflow", "components", "design", "organization",
+	}
+
+	for _, pattern := range architecturalPatterns {
+		if strings.Contains(questionLower, pattern) {
+			return true
+		}
+	}
+
+	return false
 }
 
 

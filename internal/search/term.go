@@ -29,20 +29,29 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 		}
 
 		for _, chunk := range chunks {
-			codeChunk, ok := chunk.(*types.CodeChunk)
-			if !ok {
-				continue 
-			}
+			if codeChunk, ok := chunk.(*types.CodeChunk); ok {
+				if _, exists := results[codeChunk.ID]; !exists {
+					scoreResult := CalculateScore(codeChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", "function", cfg)
+					reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
 
-			if _, exists := results[codeChunk.ID]; !exists {
-				scoreResult := CalculateScore(codeChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
-				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", cfg)
-				reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
+					results[codeChunk.ID] = &SearchResult{
+						Chunk:  codeChunk,
+						Score:  finalScore,
+						Reason: reason,
+					}
+				}
+			} else if contextChunk, ok := chunk.(*types.ContextChunk); ok {
+				if _, exists := results[contextChunk.ID]; !exists {
+					scoreResult := CalculateContextScore(contextChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", "context", cfg)
+					reason := BuildContextReasonString(scoreResult)
 
-				results[codeChunk.ID] = &SearchResult{
-					Chunk:  codeChunk,
-					Score:  finalScore,
-					Reason: reason,
+					results[contextChunk.ID] = &SearchResult{
+						Chunk:  contextChunk,
+						Score:  finalScore,
+						Reason: reason,
+					}
 				}
 			}
 		}

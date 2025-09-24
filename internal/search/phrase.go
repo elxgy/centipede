@@ -20,20 +20,28 @@ func PerformPhraseSearch(idx indexer.Indexer, store storage.Storage, query, quer
 	}
 
 	for _, chunk := range chunks {
-		codeChunk, ok := chunk.(*types.CodeChunk)
-		if !ok {
-			continue
-		}
+		if codeChunk, ok := chunk.(*types.CodeChunk); ok {
+			const defaultTermMinLength = 3
+			scoreResult := CalculateScore(codeChunk, query, queryLower, queryTerms, cfg, true, defaultTermMinLength)
+			finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", "function", cfg)
+			reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
 
-		const defaultTermMinLength = 3
-		scoreResult := CalculateScore(codeChunk, query, queryLower, queryTerms, cfg, true, defaultTermMinLength)
-		finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", cfg)
-		reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
+			results[codeChunk.ID] = &SearchResult{
+				Chunk:  codeChunk,
+				Score:  finalScore,
+				Reason: reason,
+			}
+		} else if contextChunk, ok := chunk.(*types.ContextChunk); ok {
+			const defaultTermMinLength = 3
+			scoreResult := CalculateContextScore(contextChunk, query, queryLower, queryTerms, cfg, true, defaultTermMinLength)
+			finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "phrase", "context", cfg)
+			reason := BuildContextReasonString(scoreResult)
 
-		results[codeChunk.ID] = &SearchResult{
-			Chunk:  codeChunk,
-			Score:  finalScore,
-			Reason: reason,
+			results[contextChunk.ID] = &SearchResult{
+				Chunk:  contextChunk,
+				Score:  finalScore,
+				Reason: reason,
+			}
 		}
 	}
 

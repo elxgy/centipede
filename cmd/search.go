@@ -9,6 +9,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var withContext bool
+
 var searchCmd = &cobra.Command{
 	Use:   "search [query]",
 	Short: "Searches the codebase for a given query",
@@ -45,6 +47,11 @@ var searchCmd = &cobra.Command{
 				fmt.Printf("File: %s\n", chunk.FilePath)
 				fmt.Printf("Function: %s\n", chunk.FuncName)
 				fmt.Printf("Lines: %d-%d\n", chunk.StartLine, chunk.EndLine)
+				if withContext && result.AttachedContext != nil {
+					if ctx, ok := result.AttachedContext.(*types.ContextChunk); ok {
+						fmt.Printf("Context Imports: %s\n", ctx.Imports)
+					}
+				}
 				fmt.Printf("--------------------------------------------------\n")
 				fmt.Println(chunk.Content)
 			case *types.ContextChunk:
@@ -62,4 +69,5 @@ var searchCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(searchCmd)
+	searchCmd.Flags().BoolVar(&withContext, "with-context", false, "Show file-level context for each result")
 }

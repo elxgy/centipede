@@ -35,7 +35,7 @@ func PerformSemanticSearch(idx indexer.Indexer, store storage.Storage, question 
 						}
 						if existing, exists := allResults[codeChunk.ID]; !exists || existing.Score < cfg.GetMinScoreThreshold() {
 							scoreResult := CalculateScore(codeChunk, semanticQuery, strings.ToLower(semanticQuery), strings.Fields(strings.ToLower(semanticQuery)), cfg, false, termMinLength)
-							finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "semantic", cfg)
+							finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "semantic", "function", cfg)
 
 							allResults[codeChunk.ID] = &SearchResult{
 								Chunk:  codeChunk,
@@ -93,7 +93,7 @@ func PerformArchitecturalSearch(idx indexer.Indexer, store storage.Storage, cfg 
 						continue
 					}
 					scoreResult := CalculateScore(codeChunk, term, term, []string{term}, cfg, false, termMinLength)
-					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "architectural", cfg)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "architectural", "function", cfg)
 
 					if existing, exists := allResults[codeChunk.ID]; !exists || finalScore > existing.Score {
 						allResults[codeChunk.ID] = &SearchResult{

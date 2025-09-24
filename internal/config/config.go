@@ -123,6 +123,7 @@ type ScoringAdjustments struct {
 	FuzzyPenalty       float64 `mapstructure:"fuzzy_penalty"`
 	SemanticPenalty    float64 `mapstructure:"semantic_penalty"`
 	ArchitecturalBoost float64 `mapstructure:"architectural_boost"`
+	ContextPenalty     float64 `mapstructure:"context_penalty"`
 }
 
 // Load loads configuration from file and environment variables with the following precedence:
@@ -220,7 +221,9 @@ func setDefaults() {
 	viper.SetDefault("search.scoring_adjustments.term_baseline", DefaultSearchScoringTermBaseline)
 	viper.SetDefault("search.scoring_adjustments.fuzzy_penalty", DefaultSearchScoringFuzzyPenalty)
 	viper.SetDefault("search.scoring_adjustments.semantic_penalty", DefaultSearchScoringSemanticPenalty)
-	viper.SetDefault("search.scoring_adjustments.architectural_boost", DefaultSearchScoringArchitecturalBoost)
+		viper.SetDefault("search.scoring_adjustments.architectural_boost", DefaultSearchScoringArchitecturalBoost)
+	viper.SetDefault("search.scoring_adjustments.context_penalty", DefaultSearchScoringContextPenalty)
+
 
 	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
 	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
