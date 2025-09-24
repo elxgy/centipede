@@ -3,6 +3,7 @@ package search
 import (
 	"github.com/Cabritto-Corps/centipede/internal/indexer"
 	"github.com/Cabritto-Corps/centipede/internal/storage"
+	"github.com/Cabritto-Corps/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 )
 
@@ -28,13 +29,18 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 		}
 
 		for _, chunk := range chunks {
-			if _, exists := results[chunk.ID]; !exists {
-				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, cfg, false, termMinLength)
-				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", cfg)
-				reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
+			codeChunk, ok := chunk.(*types.CodeChunk)
+			if !ok {
+				continue 
+			}
 
-				results[chunk.ID] = &SearchResult{
-					Chunk:  chunk,
+			if _, exists := results[codeChunk.ID]; !exists {
+				scoreResult := CalculateScore(codeChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
+				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", cfg)
+				reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
+
+				results[codeChunk.ID] = &SearchResult{
+					Chunk:  codeChunk,
 					Score:  finalScore,
 					Reason: reason,
 				}

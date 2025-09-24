@@ -6,9 +6,10 @@ import (
 )
 
 type SearchResult struct {
-	Chunk  *types.CodeChunk
-	Score  float64
-	Reason string
+	Chunk           types.Chunk
+	Score           float64
+	Reason          string
+	AttachedContext types.Chunk
 }
 
 type ScoringConfig interface {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Cabritto-Corps/centipede/internal/search"
+	"github.com/Cabritto-Corps/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -37,12 +38,21 @@ var searchCmd = &cobra.Command{
 
 		for _, result := range results {
 			fmt.Printf("--------------------------------------------------\n")
-			fmt.Printf("File: %s\n", result.Chunk.FilePath)
-			fmt.Printf("Function: %s\n", result.Chunk.FuncName)
-			fmt.Printf("Lines: %d-%d\n", result.Chunk.StartLine, result.Chunk.EndLine)
 			fmt.Printf("Relevance: %.2f\n", result.Score)
-			fmt.Printf("--------------------------------------------------\n")
-			fmt.Println(result.Chunk.Content)
+
+			switch chunk := result.Chunk.(type) {
+			case *types.CodeChunk:
+				fmt.Printf("File: %s\n", chunk.FilePath)
+				fmt.Printf("Function: %s\n", chunk.FuncName)
+				fmt.Printf("Lines: %d-%d\n", chunk.StartLine, chunk.EndLine)
+				fmt.Printf("--------------------------------------------------\n")
+				fmt.Println(chunk.Content)
+			case *types.ContextChunk:
+				fmt.Printf("File: %s\n", chunk.FilePath)
+				fmt.Printf("Type: File Context\n")
+				fmt.Printf("--------------------------------------------------\n")
+				fmt.Println(chunk.Content)
+			}
 			fmt.Println()
 		}
 

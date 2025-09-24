@@ -7,13 +7,15 @@ import (
 	"go/token"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/google/uuid"
 )
 
 type GoParser struct{}
 
-func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
+func (p *GoParser) Parse(filePath string) ([]types.Chunk, error) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, filePath, nil, parser.ParseComments)
 	if err != nil {
@@ -26,8 +28,34 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 	}
 
 	lines := strings.Split(string(content), "\n")
+	var chunks []types.Chunk
+	var funcChunks []*types.CodeChunk
+	
+	var imports []string
+	for _, i := range file.Imports {
+		imports = append(imports, i.Path.Value)
+	}
 
-	var chunks []*types.CodeChunk
+	var fileComments string
+	if file.Doc != nil {
+		fileComments = file.Doc.Text()
+	}
+
+	// Placeholder for content outside functions
+	// A more sophisticated approach would be to subtract function bodies from the total file content.
+	contextContent := string(content) // Simple approach for now
+
+	contextChunk := &types.ContextChunk{
+		ID:           uuid.New().String(),
+		FilePath:     filePath,
+		Language:     "go",
+		Content:      contextContent,
+		Imports:      imports,
+		FileComments: fileComments,
+		IndexedAt:    time.Now(),
+	}
+	chunks = append(chunks, contextChunk)
+
 	ast.Inspect(file, func(n ast.Node) bool {
 		fn, ok := n.(*ast.FuncDecl)
 		if !ok {
@@ -51,7 +79,7 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 		functionsCalled := extractFunctionCalls(fn)
 
 		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
-		chunks = append(chunks, &types.CodeChunk{
+		codeChunk := &types.CodeChunk{
 			ID:              id,
 			FilePath:        filePath,
 			FuncName:        fn.Name.Name,
@@ -62,7 +90,10 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 			Language:        "go",
 			Package:         file.Name.Name,
 			DocString:       doc,
-		})
+			IndexedAt:       time.Now(),
+		}
+		funcChunks = append(funcChunks, codeChunk)
+		chunks = append(chunks, codeChunk)
 
 		return true
 	})

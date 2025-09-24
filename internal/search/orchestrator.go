@@ -9,6 +9,39 @@ import (
 	"github.com/Cabritto-Corps/centipede/internal/storage"
 )
 
+func enrichResults(results map[string]*SearchResult, store storage.Storage) error {
+	filePaths := make(map[string]bool)
+	for _, res := range results {
+		if res.Chunk.GetType() == "function" {
+			filePaths[res.Chunk.GetFilePath()] = true
+		}
+	}
+
+	if len(filePaths) == 0 {
+		return nil
+	}
+
+	paths := make([]string, 0, len(filePaths))
+	for path := range filePaths {
+		paths = append(paths, path)
+	}
+
+	contextMap, err := store.GetContextChunksForFilePaths(paths)
+	if err != nil {
+		return err
+	}
+
+	for _, res := range results {
+		if res.Chunk.GetType() == "function" {
+			if ctxChunk, ok := contextMap[res.Chunk.GetFilePath()]; ok {
+				res.AttachedContext = ctxChunk
+			}
+		}
+	}
+
+	return nil
+}
+
 func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig) ([]*SearchResult, error) {
 	queryLower := strings.ToLower(query)
 	queryTerms := strings.Fields(queryLower)
@@ -32,6 +65,10 @@ func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query 
 		if err == nil {
 			MergeResults(allResults, results3)
 		}
+	}
+
+	if err := enrichResults(allResults, store); err != nil {
+		return nil, err
 	}
 
 	var results []*SearchResult
@@ -74,6 +111,10 @@ func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, 
 		if err == nil {
 			MergeResults(allResults, results3)
 		}
+	}
+
+	if err := enrichResults(allResults, store); err != nil {
+		return nil, err
 	}
 
 	var results []*SearchResult

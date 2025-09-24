@@ -7,7 +7,7 @@ import (
 )
 
 type Parser interface {
-	Parse(filePath string) ([]*types.CodeChunk, error)
+	Parse(filePath string) ([]types.Chunk, error)
 }
 
 func GetParser(filePath string) Parser {
@@ -18,6 +18,6 @@ func GetParser(filePath string) Parser {
 	case ".py":
 		return &PythonParser{}
 	default:
-		return nil
+		return &GeneralParser{}
 	}
 }
