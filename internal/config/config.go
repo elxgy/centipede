@@ -80,6 +80,7 @@ type AskConfig struct {
 	// Search behavior for AI context gathering
 	MaxResults            int     `mapstructure:"max_results"`
 	MaxFinalResults       int     `mapstructure:"max_final_results"`
+	MaxContextChunks      int     `mapstructure:"max_context_chunks"`
 	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
 	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
 	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`

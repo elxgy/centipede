@@ -70,6 +70,7 @@ search:
     fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
     semantic_penalty: -0.02     # Minimal penalty for semantic searches
     architectural_boost: 0.15   # Higher boost for architectural patterns
+    context_penalty: 0.0        # No penalty for context chunks in search
 
   # Scoring Weights
   code_chunk_weights:
@@ -93,6 +94,7 @@ ask:
   # AI-optimized search configuration for broader context gathering
   max_results: 45                    # More initial results for comprehensive search
   max_final_results: 15              # More final results for AI analysis
+  max_context_chunks: 36             # More context chunks for thorough coverage
   min_score_threshold: 0.08          # Lower threshold for broader matching
   phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
   term_search_threshold: 0.09        # Lower threshold for more term matches  
