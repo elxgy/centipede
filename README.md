@@ -93,15 +93,17 @@ CENTIPEDE_AI_THINKING_BUDGET=0
 CENTIPEDE_LOGGING_LEVEL=info
 CENTIPEDE_LOGGING_FORMAT=text
 
-CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=5
-CENTIPEDE_SEARCH_FULL_QUERY_LIMIT=8
-CENTIPEDE_SEARCH_FULL_QUERY_THRESHOLD=0.2
-CENTIPEDE_SEARCH_KEYWORD_LIMIT=3
-CENTIPEDE_SEARCH_KEYWORD_THRESHOLD=0.15
-CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=4
-CENTIPEDE_SEARCH_MAX_KEYWORDS=4
-CENTIPEDE_SEARCH_FALLBACK_LIMIT=2
-CENTIPEDE_SEARCH_FALLBACK_THRESHOLD=0.1
+CENTIPEDE_SEARCH_MAX_RESULTS=15
+CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=8
+CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.3
+CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.15
+CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.08
+CENTIPEDE_SEARCH_FUZZY_SEARCH_THRESHOLD=0.03
+CENTIPEDE_SEARCH_MIN_RESULTS_FOR_FUZZY=5
+
+CENTIPEDE_ASK_MAX_RESULTS=45
+CENTIPEDE_ASK_MAX_FINAL_RESULTS=15
+CENTIPEDE_ASK_MAX_CONTEXT_CHUNKS=36
 
 ```
 
@@ -114,21 +116,32 @@ The `config.yaml` file contains project-wide settings that can be committed to v
 project:
   root_path: "."
   exclude_patterns:
-    - "vendor/*"
+    - "vendor/**"
     - "*.test"
-    - ".git/*"
-    - "node_modules/*"
-    - "__pycache__/*"
+    - ".git/**"
+    - "node_modules/**"
+    - "__pycache__/**"
     - "*.pyc"
-    - ".pytest_cache/*"
+    - ".pytest_cache/**"
     - "*.so"
     - "*.dll"
     - "*.exe"
-    - "build/*"
-    - "dist/*"
-    - ".venv/*"
-    - "venv/*"
+    - "build/**"
+    - "dist/**"
+    - ".venv/**"
+    - "venv/**"
+    - "env/**"
+    - ".env/**"
+    - "virtualenv/**"
+    - ".virtualenv/**"
+    - "**/site-packages/**"
+    - ".tox/**"
+    - ".coverage/**"
+    - "*.egg-info/**"
+    - "**/lib64/**"
+    - "**/lib/**"
 
+# Dual-chunk indexing configuration
 indexing:
   batch_size: 100
   max_file_size: 1048576 
@@ -136,6 +149,7 @@ indexing:
     - go
     - python
   workers: 4
+  # Bleve index mapping configuration
   mapping:
     default_analyzer: "en"
     content_field_analyzer: "en"
@@ -147,7 +161,38 @@ indexing:
     embedding_field_name: "embedding"
     code_chunk_doc_name: "CodeChunk"
 
+# Search command configuration (precision-focused)
 search:
+  max_results: 15
+  max_final_results: 8
+  min_score_threshold: 0.3
+  phrase_search_threshold: 0.15
+  term_search_threshold: 0.08
+  fuzzy_search_threshold: 0.03
+  function_name_boost: 0.2
+  min_results_for_fuzzy: 5
+  include_called_functions: true
+  max_called_functions: 10
+  max_total_context_chunks: 10
+
+# Ask command configuration (AI-optimized for broader context)
+ask:
+  max_results: 45
+  max_final_results: 15
+  max_context_chunks: 36
+  min_score_threshold: 0.08
+  phrase_search_threshold: 0.18
+  term_search_threshold: 0.09
+  fuzzy_search_threshold: 0.03
+  min_results_for_fuzzy: 2
+  function_name_boost: 0.2
+  enable_semantic_expansion: true
+  semantic_expansion_limit: 6
+  enable_architectural_search: true
+  architectural_search_limit: 4
+  include_called_functions: true
+  max_called_functions: 10
+  max_total_context_chunks: 15
   max_results: 15
   similarity_threshold: 0.7
   context_window: 10
@@ -222,15 +267,19 @@ Additional languages can be added by implementing the parser interface in `inter
 
 ## How It Works
 
-1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers with rich metadata extraction
-2. **Storage**: Code chunks with enhanced metadata are stored in SQLite and indexed using Bleve for fast search
-3. **Incremental Updates**: Only changed files are reprocessed, with automatic cleanup of deleted files
-4. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search across both `search` and `ask` commands using:
+1. **Dual-Chunk Indexing**: Centipede uses an advanced dual-indexing architecture:
+   - **CodeChunk**: Individual functions/methods with rich metadata (signatures, dependencies, complexity, called functions)
+   - **ContextChunk**: File-level context (imports, globals, comments, non-function declarations)
+   - **GeneralParser**: Unsupported file types are indexed as single ContextChunks for 100% codebase coverage
+2. **Language-Specific Parsing**: Go (AST) and Python (Tree-sitter) parsers extract structured information
+3. **Storage**: All chunks are stored in SQLite and indexed using Bleve for lightning-fast full-text search
+4. **Incremental Updates**: Hash-based change detection ensures only modified files are reprocessed
+5. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search:
    - **Strategy Coordination**: Orchestrator pattern coordinates phrase, term, fuzzy, and semantic search strategies
-   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and score normalization
+   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and 0.0-1.0 normalization
    - **Result Merging**: Intelligent deduplication and merging of results from multiple strategies
-   - **Context Enhancement**: Function relationship analysis and called function discovery for comprehensive context
-5. **AI Context**: Enhanced search results provide rich context to Gemini 2.5 Flash for accurate explanations
+   - **Context Enhancement**: Automatic enrichment with file-level context for comprehensive understanding
+6. **AI Context**: Both CodeChunks and ContextChunks provide rich, structured context to Gemini 2.5 Flash
 
 The modular search architecture ensures both `search` and `ask` commands deliver consistent, high-quality results through a unified interface. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -326,7 +375,7 @@ make clean
 centipede/
 ├── cmd/                    # CLI application entry point
 ├── internal/               # Private application code
-│   ├── search/             # Modular search package (NEW ARCHITECTURE)
+│   ├── search/             # Modular search package with unified interfaces
 │   │   ├── types.go        # Search interfaces and result types
 │   │   ├── orchestrator.go # Strategy coordination and merging
 │   │   ├── scoring.go      # Advanced scoring algorithms
@@ -335,13 +384,20 @@ centipede/
 │   │   ├── fuzzy.go        # Fuzzy search strategy
 │   │   └── semantic.go     # Semantic search strategy
 │   ├── ai/                 # Gemini API integration
-│   ├── config/             # Configuration management
-│   ├── crawler/            # File parsing and extraction
+│   ├── config/             # Configuration management (NO defaults.go)
+│   ├── crawler/            # Multi-language parsing with dual-chunk extraction
+│   │   ├── crawler.go      # File discovery and processing
+│   │   ├── parser.go       # Parser interface and factory
+│   │   ├── golang.go       # Go AST parser (CodeChunk + ContextChunk)
+│   │   ├── python.go       # Python tree-sitter parser (CodeChunk + ContextChunk)
+│   │   └── general.go      # General parser for unsupported files (ContextChunk only)
 │   ├── engine/             # Core indexing orchestration
-│   ├── indexer/            # Bleve search engine integration
+│   ├── indexer/            # Bleve search engine with dual-chunk support
+│   │   ├── indexer.go      # Indexer interface
+│   │   └── bleve.go        # Bleve implementation with custom mapping
 │   └── storage/            # SQLite database layer
-├── pkg/types/              # Enhanced data models
-│   └── chunk.go            # Rich CodeChunk structure with metadata
+├── pkg/types/              # Core data models
+│   └── chunk.go            # Chunk interface, CodeChunk, and ContextChunk types
 ├── docs/                   # Documentation
 │   ├── DEVELOPMENT.md      # Development guide and architecture
 │   ├── STATUS.md           # Project status and accomplishments

@@ -1,57 +1,72 @@
 # Advanced Search Configuration Guide
 
-Centipede features a sophisticated intelligent search system with professional-grade scoring, multi-strategy search approaches, and comprehensive configurability. The system provides separate optimized configurations for the `search` command (focused precision) and the `ask` command (broader AI context gathering). This guide explains how to customize and optimize both search behaviors for your specific needs.
+Centipede features a sophisticated intelligent search system with professional-grade scoring, multi-strategy search approaches, and comprehensive configurability. The system provides separate optimized configurations for the `search` command (focused precision) and the `ask` command (broader AI context gathering) using a **simplified configuration approach** without defaults.go complexity.
+
+## Configuration Architecture
+
+### Simplified Configuration System (No defaults.go)
+
+Centipede uses a clean, hierarchical configuration system:
+
+1. **Environment Variables** (highest priority) - Use `CENTIPEDE_` prefix
+2. **config.yaml** (main configuration file) - Project-wide settings
+3. **Built-in validation** (lowest priority) - Minimal fallbacks for essential values
+
+This eliminates the complexity of the previous defaults.go system while providing complete configurability.
 
 ## Overview
 
 The search system uses a modular architecture with separate parameter sets for different use cases:
 
-- **`search` command**: Optimized for precise, focused results (typically 3-8 results)
-- **`ask` command**: Optimized for comprehensive AI context gathering (typically 12-36 chunks)
+- **`search` command**: Optimized for precise, focused results (typically 8-15 results)
+- **`ask` command**: Optimized for comprehensive AI context gathering (typically 15-45 chunks)
 
-Both commands use the same multi-factor weighted scoring algorithm with automatic normalization, but with different thresholds and limits optimized for their specific purposes.
+Both commands use the same unified modular search package (`internal/search/`) with advanced multi-factor weighted scoring and automatic normalization, but with different thresholds and limits optimized for their specific purposes.
 
 ## Search Strategies
 
-Centipede employs three complementary search strategies that work together:
+Centipede employs multiple complementary search strategies through its modular search architecture:
 
 ### 1. Phrase Search Strategy
 - **Purpose**: Finds exact phrase matches for precise queries
 - **When Used**: Always executed first for all searches
 - **Best For**: Specific function names, exact code snippets, precise terminology
+- **Dual-Chunk Support**: Searches both CodeChunks (functions) and ContextChunks (file context)
 - **Example**: Searching for "calculateAdvancedScore" finds exact function matches
 
 ### 2. Term Search Strategy  
 - **Purpose**: Searches individual keywords from your query
 - **When Used**: Always executed after phrase search
 - **Best For**: Broad searches with multiple concepts, exploratory queries
+- **Dual-Chunk Support**: Leverages rich metadata from CodeChunks and contextual information from ContextChunks
 - **Example**: Searching for "user authentication" searches both "user" and "authentication" separately
 
 ### 3. Fuzzy Search Strategy
 - **Purpose**: Fallback for partial matches when precise results are insufficient
 - **When Used**: Only when fewer than `min_results_for_fuzzy` results found
 - **Best For**: Typos, similar terminology, broader concept matching
+- **Universal Coverage**: Even unsupported file types are searchable via ContextChunks
 - **Example**: Finds related functions when exact matches are insufficient
 
 ## Scoring System
 
-### Multi-Factor Weighted Scoring
+### Multi-Factor Weighted Scoring with Dual-Chunk Support
 
-Each search result receives a score based on five weighted factors:
+Each search result receives a score based on five weighted factors, optimized for both CodeChunks and ContextChunks:
 
-1. **Function Name Match (40% weight)**
-   - Highest priority for function-specific searches
-   - Triggers when query appears in function name
+1. **Function Name Match (40% weight for CodeChunks)**
+   - Highest priority for function-specific searches in CodeChunks
+   - Also applies to file path matching for ContextChunks
    - Example: Searching "performSearch" highly ranks functions with "search" in their names
 
 2. **Exact Phrase Match (25% weight)**
-   - Important for literal query matches
-   - Triggers when complete query phrase found in code
+   - Important for literal query matches in both chunk types
+   - Enhanced by rich metadata in CodeChunks (signatures, docstrings)
    - Example: "error handling" finds code containing that exact phrase
 
 3. **Query Coverage (20% weight)**  
    - Measures percentage of query terms found in code
-   - Rewards results that contain multiple query terms
+   - Benefits from comprehensive ContextChunk content including imports and globals
    - Example: For "user login validation", results containing all three terms score higher
 
 4. **Exact Word Matches (10% weight)**
