@@ -26,7 +26,7 @@ var searchCmd = &cobra.Command{
 		}
 		defer services.Close()
 
-		results, err := search.PerformIntelligentSearch(services.Indexer, services.Store, query, services.Config.Search)
+		results, err := search.PerformIntelligentSearch(services.Indexer, services.Store, query, services.Config.Search, services.Config.Scoring)
 		if err != nil {
 			return fmt.Errorf("failed to perform search: %w", err)
 		}

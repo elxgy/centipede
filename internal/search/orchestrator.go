@@ -42,11 +42,11 @@ func enrichResults(results map[string]*SearchResult, store storage.Storage) erro
 	return nil
 }
 
-func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig) ([]*SearchResult, error) {
+func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
 	queryLower := strings.ToLower(query)
 	queryTerms := strings.Fields(queryLower)
 	allResults := make(map[string]*SearchResult)
-	cfg := SearchScoringConfig{searchCfg}
+	cfg := SearchScoringConfig{Search: searchCfg, Scoring: scoringCfg}
 
 	results1, err := PerformPhraseSearch(idx, store, query, queryLower, queryTerms, cfg, searchCfg.MaxResults)
 	if err != nil {
@@ -88,11 +88,11 @@ func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query 
 	return results, nil
 }
 
-func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, askCfg config.AskConfig) ([]*SearchResult, error) {
+func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, askCfg config.AskConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
 	queryLower := strings.ToLower(query)
 	queryTerms := strings.Fields(queryLower)
 	allResults := make(map[string]*SearchResult)
-	cfg := AskScoringConfig{askCfg}
+	cfg := AskScoringConfig{Ask: askCfg, Scoring: scoringCfg}
 
 	results1, err := PerformPhraseSearch(idx, store, query, queryLower, queryTerms, cfg, askCfg.MaxResults)
 	if err != nil {

@@ -30,7 +30,7 @@ var askCmd = &cobra.Command{
 		defer services.Close()
 
 		logrus.Info("Searching for relevant context...")
-		searchResults, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Ask)
+		searchResults, err := findRelevantContext(services.Indexer, services.Store, question, services.Config.Ask, services.Config.Scoring)
 		if err != nil {
 			return fmt.Errorf("failed to find relevant context: %w", err)
 		}
@@ -106,14 +106,14 @@ func buildPrompt(question string, results []*search.SearchResult) string {
 	return sb.String()
 }
 
-func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig) ([]*search.SearchResult, error) {
-	searchResults, err := search.PerformAskSearch(idx, store, question, askCfg)
+func findRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig, scoringCfg config.ScoringConfig) ([]*search.SearchResult, error) {
+	searchResults, err := search.PerformAskSearch(idx, store, question, askCfg, scoringCfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to perform ask search: %w", err)
 	}
 
 	if len(searchResults) < 3 && askCfg.EnableSemanticExpansion {
-		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		askScoringCfg := search.AskScoringConfig{Ask: askCfg, Scoring: scoringCfg}
 		expandedResults, err := search.PerformSemanticSearch(idx, store, question, askScoringCfg, askCfg.MaxResults, askCfg.SemanticExpansionLimit, askCfg.TermMinLength)
 		if err == nil {
 			searchResults = append(searchResults, expandedResults...)
@@ -121,7 +121,7 @@ func findRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 	}
 
 	if askCfg.EnableArchitecturalSearch && isArchitecturalQuestion(question) && len(searchResults) < 5 {
-		askScoringCfg := search.AskScoringConfig{AskConfig: askCfg}
+		askScoringCfg := search.AskScoringConfig{Ask: askCfg, Scoring: scoringCfg}
 		overviewResults, err := search.PerformArchitecturalSearch(idx, store, askScoringCfg, askCfg.MaxResults, askCfg.ArchitecturalSearchLimit, askCfg.TermMinLength)
 		if err == nil {
 			searchResults = append(searchResults, overviewResults...)
@@ -148,7 +148,6 @@ func isArchitecturalQuestion(question string) bool {
 
 	return false
 }
-
 
 func init() {
 	rootCmd.AddCommand(askCmd)

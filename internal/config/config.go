@@ -13,6 +13,7 @@ import (
 type Config struct {
 	Project  ProjectConfig  `mapstructure:"project"`
 	Indexing IndexingConfig `mapstructure:"indexing"`
+	Scoring  ScoringConfig  `mapstructure:"scoring"`
 	Search   SearchConfig   `mapstructure:"search"`
 	Ask      AskConfig      `mapstructure:"ask"`
 	AI       AIConfig       `mapstructure:"ai"`
@@ -48,6 +49,16 @@ type IndexMappingConfig struct {
 	CodeChunkDocName      string `mapstructure:"code_chunk_doc_name"`
 }
 
+// ScoringConfig holds shared scoring configuration used by both search and ask commands
+type ScoringConfig struct {
+	Adjustments                  ScoringAdjustments `mapstructure:"adjustments"`
+	CodeChunkWeights             ScoringWeights     `mapstructure:"code_chunk_weights"`
+	ContextChunkWeights          ScoringWeights     `mapstructure:"context_chunk_weights"`
+	FrequencyNormalizationFactor float64            `mapstructure:"frequency_normalization_factor"`
+	LengthBonusQueryThreshold    int                `mapstructure:"length_bonus_query_threshold"`
+	LengthBonusCoverageThreshold float64            `mapstructure:"length_bonus_coverage_threshold"`
+}
+
 // SearchConfig holds search-specific configuration
 type SearchConfig struct {
 	MaxResults       int  `mapstructure:"max_results"`
@@ -65,14 +76,6 @@ type SearchConfig struct {
 	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
 	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
-	// Search Type Scoring Adjustments
-	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
-	// Scoring Weights
-	CodeChunkWeights             ScoringWeights `mapstructure:"code_chunk_weights"`
-	ContextChunkWeights          ScoringWeights `mapstructure:"context_chunk_weights"`
-	FrequencyNormalizationFactor float64        `mapstructure:"frequency_normalization_factor"`
-	LengthBonusQueryThreshold    int            `mapstructure:"length_bonus_query_threshold"`
-	LengthBonusCoverageThreshold float64        `mapstructure:"length_bonus_coverage_threshold"`
 }
 
 // AskConfig holds ask command specific configuration
@@ -97,14 +100,6 @@ type AskConfig struct {
 	IncludeCalledFunctions    bool `mapstructure:"include_called_functions"`
 	MaxCalledFunctions        int  `mapstructure:"max_called_functions"`
 	MaxTotalContextChunks     int  `mapstructure:"max_total_context_chunks"`
-	// Search Type Scoring Adjustments
-	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
-	// Scoring Weights
-	CodeChunkWeights             ScoringWeights `mapstructure:"code_chunk_weights"`
-	ContextChunkWeights          ScoringWeights `mapstructure:"context_chunk_weights"`
-	FrequencyNormalizationFactor float64        `mapstructure:"frequency_normalization_factor"`
-	LengthBonusQueryThreshold    int            `mapstructure:"length_bonus_query_threshold"`
-	LengthBonusCoverageThreshold float64        `mapstructure:"length_bonus_coverage_threshold"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
