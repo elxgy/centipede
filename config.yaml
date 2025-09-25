@@ -56,7 +56,7 @@ search:
   term_min_length: 3            # Minimum length for search terms
   min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
   max_final_results: 8         # Increased final results for broad questions
-  min_score_threshold: 0.4    # Lowered minimum score threshold
+  min_score_threshold: 0.3    # Lowered minimum score threshold
 
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
@@ -71,17 +71,35 @@ search:
     semantic_penalty: -0.02     # Minimal penalty for semantic searches
     architectural_boost: 0.15   # Higher boost for architectural patterns
 
+  # Scoring Weights
+  code_chunk_weights:
+    phrase_match: 0.40
+    query_coverage: 0.25
+    exact_word: 0.20
+    term_frequency: 0.10
+    length_bonus: 0.05
+  
+  context_chunk_weights:
+    phrase_match: 0.50
+    query_coverage: 0.30
+    exact_word: 0.15
+    term_frequency: 0.05
+
+  frequency_normalization_factor: 10.0
+  length_bonus_query_threshold: 10
+  length_bonus_coverage_threshold: 0.8
+
 ask:
   # AI-optimized search configuration for broader context gathering
   max_results: 45                    # More initial results for comprehensive search
-  max_final_results: 12              # More final results for AI analysis
+  max_final_results: 15              # More final results for AI analysis
   min_score_threshold: 0.08          # Lower threshold for broader matching
   phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
   term_search_threshold: 0.09        # Lower threshold for more term matches  
   fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
   min_results_for_fuzzy: 2           # Earlier fuzzy search activation
   term_min_length: 3                 # Minimum length for search terms
-  function_name_boost: 0.3           # Higher boost for function name matches
+  function_name_boost: 0.2          # Higher boost for function name matches
 
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
@@ -93,7 +111,7 @@ ask:
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
-  max_called_functions: 8        # More called functions for richer context
+  max_called_functions: 10        # More called functions for richer context
   max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
   # Search Type Scoring Adjustments (additive penalties/bonuses)
@@ -103,6 +121,25 @@ ask:
     fuzzy_penalty: -0.05            # Small penalty for fuzzy searches
     semantic_penalty: -0.02         # Minimal penalty for semantic searches
     architectural_boost: 0.15       # Higher boost for architectural patterns
+    context_penalty: -0.05          # Penalty for context chunks
+
+  # Scoring Weights
+  code_chunk_weights:
+    phrase_match: 0.40
+    query_coverage: 0.25
+    exact_word: 0.20
+    term_frequency: 0.10
+    length_bonus: 0.05
+  
+  context_chunk_weights:
+    phrase_match: 0.50
+    query_coverage: 0.30
+    exact_word: 0.15
+    term_frequency: 0.05
+
+  frequency_normalization_factor: 10.0
+  length_bonus_query_threshold: 10
+  length_bonus_coverage_threshold: 0.8
 
 ai:
   model: "gemini-2.5-flash-lite"

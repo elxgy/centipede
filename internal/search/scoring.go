@@ -7,6 +7,9 @@ import (
 	"github.com/Cabritto-Corps/centipede/pkg/types"
 )
 
+const highCoverageThreshold = 0.8
+const goodCoverageThreshold = 0.5
+
 type ScoreResult struct {
 	TotalScore        float64
 	FunctionNameMatch bool
@@ -27,13 +30,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 		Components: make(map[string]float64),
 	}
 
-	const (
-		phraseMatchWeight   = 0.40
-		queryCoverageWeight = 0.25
-		exactWordWeight     = 0.20
-		termFrequencyWeight = 0.10
-		lengthBonusWeight   = 0.05
-	)
+	weights := cfg.GetCodeChunkWeights()
 
 	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms, termMinLength) {
 		result.FunctionNameMatch = true
@@ -44,7 +41,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
 		result.ExactPhraseMatch = true
-		phraseScore := phraseMatchWeight
+		phraseScore := weights.PhraseMatch
 		result.Components["exact_phrase"] = phraseScore
 		result.TotalScore += phraseScore
 	}
@@ -62,7 +59,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if validTerms > 0 {
 		result.QueryCoverage = float64(foundTerms) / float64(validTerms)
-		coverageScore := result.QueryCoverage * queryCoverageWeight
+		coverageScore := result.QueryCoverage * weights.QueryCoverage
 		result.Components["query_coverage"] = coverageScore
 		result.TotalScore += coverageScore
 	}
@@ -79,7 +76,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if len(queryTerms) > 0 {
 		exactWordRatio := float64(result.ExactWordMatches) / float64(len(queryTerms))
-		exactWordScore := exactWordRatio * exactWordWeight
+		exactWordScore := exactWordRatio * weights.ExactWord
 		result.Components["exact_words"] = exactWordScore
 		result.TotalScore += exactWordScore
 	}
@@ -91,20 +88,17 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 	}
 
 	if result.TermFrequency > 0 {
-		const frequencyNormalizationFactor = 10.0
-		freqScore := float64(result.TermFrequency) / frequencyNormalizationFactor
+		freqScore := float64(result.TermFrequency) / cfg.GetFrequencyNormalizationFactor()
 		if freqScore > 1.0 {
 			freqScore = 1.0
 		}
-		freqScore *= termFrequencyWeight
+		freqScore *= weights.TermFrequency
 		result.Components["term_frequency"] = freqScore
 		result.TotalScore += freqScore
 	}
 
-	const lengthBonusQueryThreshold = 10
-	const lengthBonusCoverageThreshold = 0.8
-	if len(originalQuery) > lengthBonusQueryThreshold && result.QueryCoverage > lengthBonusCoverageThreshold {
-		lengthBonus := lengthBonusWeight
+	if len(originalQuery) > cfg.GetLengthBonusQueryThreshold() && result.QueryCoverage > cfg.GetLengthBonusCoverageThreshold() {
+		lengthBonus := weights.LengthBonus
 		result.Components["length_bonus"] = lengthBonus
 		result.TotalScore += lengthBonus
 	}
@@ -138,9 +132,6 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 	if scoreResult.TermFrequency > scoreResult.ExactWordMatches {
 		reasons = append(reasons, fmt.Sprintf("%d term occurrences", scoreResult.TermFrequency))
 	}
-
-	const highCoverageThreshold = 0.8
-	const goodCoverageThreshold = 0.5
 
 	if scoreResult.QueryCoverage > highCoverageThreshold {
 		reasons = append(reasons, "high coverage")
@@ -210,16 +201,11 @@ func CalculateContextScore(chunk *types.ContextChunk, originalQuery, queryLower 
 		Components: make(map[string]float64),
 	}
 
-	const (
-		phraseMatchWeight   = 0.50 // Higher weight as it's a strong signal in context
-		queryCoverageWeight = 0.30
-		exactWordWeight     = 0.15
-		termFrequencyWeight = 0.05
-	)
+	weights := cfg.GetContextChunkWeights()
 
 	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkContent, queryLower) {
 		result.ExactPhraseMatch = true
-		phraseScore := phraseMatchWeight
+		phraseScore := weights.PhraseMatch
 		result.Components["exact_phrase"] = phraseScore
 		result.TotalScore += phraseScore
 	}
@@ -237,7 +223,7 @@ func CalculateContextScore(chunk *types.ContextChunk, originalQuery, queryLower 
 
 	if validTerms > 0 {
 		result.QueryCoverage = float64(foundTerms) / float64(validTerms)
-		coverageScore := result.QueryCoverage * queryCoverageWeight
+		coverageScore := result.QueryCoverage * weights.QueryCoverage
 		result.Components["query_coverage"] = coverageScore
 		result.TotalScore += coverageScore
 	}
@@ -252,7 +238,7 @@ func CalculateContextScore(chunk *types.ContextChunk, originalQuery, queryLower 
 
 	if len(queryTerms) > 0 {
 		exactWordRatio := float64(result.ExactWordMatches) / float64(len(queryTerms))
-		exactWordScore := exactWordRatio * exactWordWeight
+		exactWordScore := exactWordRatio * weights.ExactWord
 		result.Components["exact_words"] = exactWordScore
 		result.TotalScore += exactWordScore
 	}
@@ -264,12 +250,11 @@ func CalculateContextScore(chunk *types.ContextChunk, originalQuery, queryLower 
 	}
 
 	if result.TermFrequency > 0 {
-		const frequencyNormalizationFactor = 10.0
-		freqScore := float64(result.TermFrequency) / frequencyNormalizationFactor
+		freqScore := float64(result.TermFrequency) / cfg.GetFrequencyNormalizationFactor()
 		if freqScore > 1.0 {
 			freqScore = 1.0
 		}
-		freqScore *= termFrequencyWeight
+		freqScore *= weights.TermFrequency
 		result.Components["term_frequency"] = freqScore
 		result.TotalScore += freqScore
 	}

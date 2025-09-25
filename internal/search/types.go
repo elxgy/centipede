@@ -19,6 +19,11 @@ type ScoringConfig interface {
 	GetTermSearchThreshold() float64
 	GetFuzzySearchThreshold() float64
 	GetScoringAdjustments() config.ScoringAdjustments
+	GetCodeChunkWeights() config.ScoringWeights
+	GetContextChunkWeights() config.ScoringWeights
+	GetFrequencyNormalizationFactor() float64
+	GetLengthBonusQueryThreshold() int
+	GetLengthBonusCoverageThreshold() float64
 }
 
 type SearchScoringConfig struct {
@@ -49,6 +54,26 @@ func (c SearchScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
 	return c.ScoringAdjustments
 }
 
+func (c SearchScoringConfig) GetCodeChunkWeights() config.ScoringWeights {
+	return c.CodeChunkWeights
+}
+
+func (c SearchScoringConfig) GetContextChunkWeights() config.ScoringWeights {
+	return c.ContextChunkWeights
+}
+
+func (c SearchScoringConfig) GetFrequencyNormalizationFactor() float64 {
+	return c.FrequencyNormalizationFactor
+}
+
+func (c SearchScoringConfig) GetLengthBonusQueryThreshold() int {
+	return c.LengthBonusQueryThreshold
+}
+
+func (c SearchScoringConfig) GetLengthBonusCoverageThreshold() float64 {
+	return c.LengthBonusCoverageThreshold
+}
+
 type AskScoringConfig struct {
 	config.AskConfig
 }
@@ -75,4 +100,24 @@ func (c AskScoringConfig) GetFuzzySearchThreshold() float64 {
 
 func (c AskScoringConfig) GetScoringAdjustments() config.ScoringAdjustments {
 	return c.ScoringAdjustments
+}
+
+func (c AskScoringConfig) GetCodeChunkWeights() config.ScoringWeights {
+	return c.CodeChunkWeights
+}
+
+func (c AskScoringConfig) GetContextChunkWeights() config.ScoringWeights {
+	return c.ContextChunkWeights
+}
+
+func (c AskScoringConfig) GetFrequencyNormalizationFactor() float64 {
+	return c.FrequencyNormalizationFactor
+}
+
+func (c AskScoringConfig) GetLengthBonusQueryThreshold() int {
+	return c.LengthBonusQueryThreshold
+}
+
+func (c AskScoringConfig) GetLengthBonusCoverageThreshold() float64 {
+	return c.LengthBonusCoverageThreshold
 }

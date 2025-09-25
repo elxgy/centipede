@@ -67,6 +67,12 @@ type SearchConfig struct {
 	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
 	// Search Type Scoring Adjustments
 	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
+	// Scoring Weights
+	CodeChunkWeights             ScoringWeights `mapstructure:"code_chunk_weights"`
+	ContextChunkWeights          ScoringWeights `mapstructure:"context_chunk_weights"`
+	FrequencyNormalizationFactor float64        `mapstructure:"frequency_normalization_factor"`
+	LengthBonusQueryThreshold    int            `mapstructure:"length_bonus_query_threshold"`
+	LengthBonusCoverageThreshold float64        `mapstructure:"length_bonus_coverage_threshold"`
 }
 
 // AskConfig holds ask command specific configuration
@@ -92,6 +98,12 @@ type AskConfig struct {
 	MaxTotalContextChunks     int  `mapstructure:"max_total_context_chunks"`
 	// Search Type Scoring Adjustments
 	ScoringAdjustments ScoringAdjustments `mapstructure:"scoring_adjustments"`
+	// Scoring Weights
+	CodeChunkWeights             ScoringWeights `mapstructure:"code_chunk_weights"`
+	ContextChunkWeights          ScoringWeights `mapstructure:"context_chunk_weights"`
+	FrequencyNormalizationFactor float64        `mapstructure:"frequency_normalization_factor"`
+	LengthBonusQueryThreshold    int            `mapstructure:"length_bonus_query_threshold"`
+	LengthBonusCoverageThreshold float64        `mapstructure:"length_bonus_coverage_threshold"`
 }
 
 // AIConfig holds AI/Gemini-specific configuration
@@ -126,10 +138,18 @@ type ScoringAdjustments struct {
 	ContextPenalty     float64 `mapstructure:"context_penalty"`
 }
 
+// ScoringWeights holds the weights for different scoring components.
+type ScoringWeights struct {
+	PhraseMatch   float64 `mapstructure:"phrase_match"`
+	QueryCoverage float64 `mapstructure:"query_coverage"`
+	ExactWord     float64 `mapstructure:"exact_word"`
+	TermFrequency float64 `mapstructure:"term_frequency"`
+	LengthBonus   float64 `mapstructure:"length_bonus"`
+}
+
 // Load loads configuration from file and environment variables with the following precedence:
 // 1. Environment variables (highest priority)
 // 2. Configuration file (config.yaml)
-// 3. Default values (lowest priority)
 //
 // Environment variables use the CENTIPEDE_ prefix and convert dots to underscores.
 // For example: CENTIPEDE_AI_API_KEY sets ai.api_key
@@ -141,7 +161,6 @@ type ScoringAdjustments struct {
 func Load() (*Config, error) {
 	var config Config
 
-	setDefaults()
 	setupEnvironmentVariables()
 
 	execDir, err := getExecutableDir()
@@ -183,83 +202,6 @@ func setupEnvironmentVariables() {
 	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
 		viper.Set("ai.api_key", apiKey)
 	}
-}
-
-func setDefaults() {
-	viper.SetDefault("project.root_path", ".")
-	viper.SetDefault("project.exclude_patterns", DefaultExcludePatterns())
-
-	viper.SetDefault("indexing.batch_size", DefaultIndexingBatchSize)
-	viper.SetDefault("indexing.max_file_size", DefaultMaxFileSize)
-	viper.SetDefault("indexing.languages", SupportedLanguages())
-	viper.SetDefault("indexing.workers", DefaultWorkers)
-
-	viper.SetDefault("indexing.mapping.default_analyzer", DefaultIndexMappingDefaultAnalyzer)
-	viper.SetDefault("indexing.mapping.content_field_analyzer", DefaultIndexMappingContentFieldAnalyzer)
-	viper.SetDefault("indexing.mapping.func_name_field_analyzer", DefaultIndexMappingFuncNameFieldAnalyzer)
-	viper.SetDefault("indexing.mapping.lang_field_analyzer", DefaultIndexMappingLangFieldAnalyzer)
-	viper.SetDefault("indexing.mapping.content_field_name", DefaultIndexMappingContentFieldName)
-	viper.SetDefault("indexing.mapping.func_name_field_name", DefaultIndexMappingFuncNameFieldName)
-	viper.SetDefault("indexing.mapping.lang_field_name", DefaultIndexMappingLangFieldName)
-	viper.SetDefault("indexing.mapping.embedding_field_name", DefaultIndexMappingEmbeddingFieldName)
-	viper.SetDefault("indexing.mapping.code_chunk_doc_name", DefaultIndexMappingCodeChunkDocName)
-
-	viper.SetDefault("search.max_results", 15)
-	viper.SetDefault("search.include_locations", DefaultSearchIncludeLocations)
-	viper.SetDefault("search.phrase_search_threshold", DefaultPhraseSearchThreshold)
-	viper.SetDefault("search.term_search_threshold", DefaultTermSearchThreshold)
-	viper.SetDefault("search.fuzzy_search_threshold", DefaultFuzzySearchThreshold)
-	viper.SetDefault("search.function_name_boost", DefaultFunctionNameBoost)
-	viper.SetDefault("search.term_min_length", DefaultTermMinLength)
-	viper.SetDefault("search.min_results_for_fuzzy", DefaultMinResultsForFuzzy)
-	viper.SetDefault("search.max_final_results", DefaultMaxFinalResults)
-	viper.SetDefault("search.min_score_threshold", DefaultMinScoreThreshold)
-	viper.SetDefault("search.include_called_functions", DefaultIncludeCalledFunctions)
-	viper.SetDefault("search.max_called_functions", DefaultMaxCalledFunctions)
-	viper.SetDefault("search.max_total_context_chunks", DefaultMaxTotalContextChunks)
-	viper.SetDefault("search.scoring_adjustments.phrase_boost", DefaultSearchScoringPhraseBoost)
-	viper.SetDefault("search.scoring_adjustments.term_baseline", DefaultSearchScoringTermBaseline)
-	viper.SetDefault("search.scoring_adjustments.fuzzy_penalty", DefaultSearchScoringFuzzyPenalty)
-	viper.SetDefault("search.scoring_adjustments.semantic_penalty", DefaultSearchScoringSemanticPenalty)
-		viper.SetDefault("search.scoring_adjustments.architectural_boost", DefaultSearchScoringArchitecturalBoost)
-	viper.SetDefault("search.scoring_adjustments.context_penalty", DefaultSearchScoringContextPenalty)
-
-
-	viper.SetDefault("ask.max_results", DefaultAskMaxResults)
-	viper.SetDefault("ask.max_final_results", DefaultAskMaxFinalResults)
-	viper.SetDefault("ask.min_score_threshold", DefaultAskMinScoreThreshold)
-	viper.SetDefault("ask.phrase_search_threshold", DefaultAskPhraseSearchThreshold)
-	viper.SetDefault("ask.term_search_threshold", DefaultAskTermSearchThreshold)
-	viper.SetDefault("ask.fuzzy_search_threshold", DefaultAskFuzzySearchThreshold)
-	viper.SetDefault("ask.min_results_for_fuzzy", DefaultAskMinResultsForFuzzy)
-	viper.SetDefault("ask.term_min_length", DefaultAskTermMinLength)
-	viper.SetDefault("ask.function_name_boost", DefaultAskFunctionNameBoost)
-	viper.SetDefault("ask.enable_semantic_expansion", DefaultAskEnableSemanticExpansion)
-	viper.SetDefault("ask.semantic_expansion_limit", DefaultAskSemanticExpansionLimit)
-
-	viper.SetDefault("ask.enable_architectural_search", DefaultAskEnableArchitecturalSearch)
-	viper.SetDefault("ask.architectural_search_limit", DefaultAskArchitecturalSearchLimit)
-
-	viper.SetDefault("ask.include_called_functions", DefaultAskIncludeCalledFunctions)
-	viper.SetDefault("ask.max_called_functions", DefaultAskMaxCalledFunctions)
-	viper.SetDefault("ask.max_total_context_chunks", DefaultAskMaxTotalContextChunks)
-
-	viper.SetDefault("ask.scoring_adjustments.phrase_boost", DefaultAskScoringPhraseBoost)
-	viper.SetDefault("ask.scoring_adjustments.term_baseline", DefaultAskScoringTermBaseline)
-	viper.SetDefault("ask.scoring_adjustments.fuzzy_penalty", DefaultAskScoringFuzzyPenalty)
-	viper.SetDefault("ask.scoring_adjustments.semantic_penalty", DefaultAskScoringSemanticPenalty)
-	viper.SetDefault("ask.scoring_adjustments.architectural_boost", DefaultAskScoringArchitecturalBoost)
-
-	viper.SetDefault("ai.model", DefaultModel)
-	viper.SetDefault("ai.max_tokens", DefaultMaxTokens)
-	viper.SetDefault("ai.temperature", DefaultTemperature)
-	viper.SetDefault("ai.thinking_budget", DefaultThinkingBudget)
-
-	viper.SetDefault("storage.db_path", DefaultDBPath)
-	viper.SetDefault("storage.index_path", DefaultIndexPath)
-
-	viper.SetDefault("logging.level", "info")
-	viper.SetDefault("logging.format", "text")
 }
 
 func validate(config *Config) error {
