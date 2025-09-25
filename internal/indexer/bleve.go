@@ -34,29 +34,58 @@ func buildMapping(cfg *config.Config) mapping.IndexMapping {
 
 	contentFieldMapping := bleve.NewTextFieldMapping()
 	contentFieldMapping.Analyzer = cfg.Indexing.Mapping.ContentFieldAnalyzer
-	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.ContentFieldName, contentFieldMapping)
+	chunkMapping.AddFieldMappingsAt("Content", contentFieldMapping)
 
 	funcNameFieldMapping := bleve.NewTextFieldMapping()
 	funcNameFieldMapping.Analyzer = cfg.Indexing.Mapping.FuncNameFieldAnalyzer
-	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.FuncNameFieldName, funcNameFieldMapping)
+	chunkMapping.AddFieldMappingsAt("FuncName", funcNameFieldMapping)
 
 	langFieldMapping := bleve.NewTextFieldMapping()
 	langFieldMapping.Analyzer = cfg.Indexing.Mapping.LangFieldAnalyzer
-	chunkMapping.AddFieldMappingsAt(cfg.Indexing.Mapping.LangFieldName, langFieldMapping)
+	chunkMapping.AddFieldMappingsAt("Language", langFieldMapping)
+
+	typeFieldMapping := bleve.NewTextFieldMapping()
+	typeFieldMapping.Analyzer = "keyword"
+	chunkMapping.AddFieldMappingsAt("Type", typeFieldMapping)
 
 	chunkMapping.AddSubDocumentMapping(cfg.Indexing.Mapping.EmbeddingFieldName, bleve.NewDocumentDisabledMapping())
 
-	mapping.AddDocumentMapping(cfg.Indexing.Mapping.CodeChunkDocName, chunkMapping)
+	mapping.DefaultMapping = chunkMapping
 
 	return mapping
 }
 
-func (b *BleveIndexer) IndexChunks(chunks []*types.CodeChunk) error {
+func (b *BleveIndexer) IndexChunks(chunks []types.Chunk) error {
 	batch := b.index.NewBatch()
 	for _, chunk := range chunks {
-		err := batch.Index(chunk.ID, chunk)
-		if err != nil {
-			return err
+		var id string
+		var dataToIndex interface{}
+
+		switch v := chunk.(type) {
+		case *types.CodeChunk:
+			id = v.ID
+			dataToIndex = struct {
+				*types.CodeChunk
+				Type string
+			}{
+				CodeChunk: v,
+				Type:      "function",
+			}
+		case *types.ContextChunk:
+			id = v.ID
+			dataToIndex = struct {
+				*types.ContextChunk
+				Type string
+			}{
+				ContextChunk: v,
+				Type:         "context",
+			}
+		}
+
+		if id != "" {
+			if err := batch.Index(id, dataToIndex); err != nil {
+				return err
+			}
 		}
 	}
 

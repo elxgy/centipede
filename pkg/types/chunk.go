@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+// Chunk is an interface representing a piece of indexable content.
+type Chunk interface {
+	GetType() string
+	GetFilePath() string
+	GetContent() string
+}
+
 // JSONStringSlice implements SQL Scanner/Valuer for automatic JSON conversion.
 type JSONStringSlice []string
 
@@ -33,6 +40,7 @@ func (s JSONStringSlice) Value() (driver.Value, error) {
 	return json.Marshal(s)
 }
 
+// CodeChunk represents a single function or method.
 type CodeChunk struct {
 	ID              string          `json:"id" db:"id"`
 	FilePath        string          `json:"file_path" db:"file_path"`
@@ -58,6 +66,47 @@ type CodeChunk struct {
 	SearchScore float64   `json:"search_score,omitempty" db:"-"`
 }
 
+func (c *CodeChunk) GetType() string {
+	return "function"
+}
+
+func (c *CodeChunk) GetFilePath() string {
+	return c.FilePath
+}
+
+func (c *CodeChunk) GetContent() string {
+	return c.Content
+}
+
+// ContextChunk represents the file-level context (imports, comments, globals).
+type ContextChunk struct {
+	ID           string          `json:"id" db:"id"`
+	FilePath     string          `json:"file_path" db:"file_path"`
+	Language     string          `json:"language" db:"language"`
+	Content      string          `json:"content" db:"content"`
+	Imports      JSONStringSlice `json:"imports" db:"imports"`
+	FileComments string          `json:"file_comments" db:"file_comments"`
+
+	Hash         string    `json:"hash" db:"hash"`
+	LastModified time.Time `json:"last_modified" db:"last_modified"`
+	IndexedAt    time.Time `json:"indexed_at" db:"indexed_at"`
+
+	Embedding   []float32 `json:"embedding,omitempty" db:"-"`
+	SearchScore float64   `json:"search_score,omitempty" db:"-"`
+}
+
+func (c *ContextChunk) GetType() string {
+	return "context"
+}
+
+func (c *ContextChunk) GetFilePath() string {
+	return c.FilePath
+}
+
+func (c *ContextChunk) GetContent() string {
+	return c.Content
+}
+
 type FileMetadata struct {
 	Path         string    `json:"path" db:"path"`
 	Hash         string    `json:"hash" db:"hash"`
@@ -72,15 +121,4 @@ type ProjectState struct {
 	TotalFiles  int       `json:"total_files" db:"total_files"`
 	TotalChunks int       `json:"total_chunks" db:"total_chunks"`
 	Version     string    `json:"version" db:"version"`
-}
-
-type SearchQuery struct {
-	Text          string   `json:"text"`
-	Language      []string `json:"language,omitempty"`
-	FilePath      []string `json:"file_path,omitempty"`
-	FunctionName  []string `json:"function_name,omitempty"`
-	Tags          []string `json:"tags,omitempty"`
-	Limit         int      `json:"limit"`
-	MinScore      float64  `json:"min_score"`
-	ContextWindow int      `json:"context_window"`
 }

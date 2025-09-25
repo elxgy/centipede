@@ -7,6 +7,9 @@ import (
 	"github.com/Cabritto-Corps/centipede/pkg/types"
 )
 
+const highCoverageThreshold = 0.8
+const goodCoverageThreshold = 0.5
+
 type ScoreResult struct {
 	TotalScore        float64
 	FunctionNameMatch bool
@@ -27,13 +30,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 		Components: make(map[string]float64),
 	}
 
-	const (
-		phraseMatchWeight   = 0.40
-		queryCoverageWeight = 0.25
-		exactWordWeight     = 0.20
-		termFrequencyWeight = 0.10
-		lengthBonusWeight   = 0.05
-	)
+	weights := cfg.GetCodeChunkWeights()
 
 	if strings.Contains(chunkFuncName, queryLower) || containsAnyTerm(chunkFuncName, queryTerms, termMinLength) {
 		result.FunctionNameMatch = true
@@ -44,7 +41,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
 		result.ExactPhraseMatch = true
-		phraseScore := phraseMatchWeight
+		phraseScore := weights.PhraseMatch
 		result.Components["exact_phrase"] = phraseScore
 		result.TotalScore += phraseScore
 	}
@@ -62,7 +59,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if validTerms > 0 {
 		result.QueryCoverage = float64(foundTerms) / float64(validTerms)
-		coverageScore := result.QueryCoverage * queryCoverageWeight
+		coverageScore := result.QueryCoverage * weights.QueryCoverage
 		result.Components["query_coverage"] = coverageScore
 		result.TotalScore += coverageScore
 	}
@@ -79,7 +76,7 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 
 	if len(queryTerms) > 0 {
 		exactWordRatio := float64(result.ExactWordMatches) / float64(len(queryTerms))
-		exactWordScore := exactWordRatio * exactWordWeight
+		exactWordScore := exactWordRatio * weights.ExactWord
 		result.Components["exact_words"] = exactWordScore
 		result.TotalScore += exactWordScore
 	}
@@ -91,20 +88,17 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 	}
 
 	if result.TermFrequency > 0 {
-		const frequencyNormalizationFactor = 10.0
-		freqScore := float64(result.TermFrequency) / frequencyNormalizationFactor
+		freqScore := float64(result.TermFrequency) / cfg.GetFrequencyNormalizationFactor()
 		if freqScore > 1.0 {
 			freqScore = 1.0
 		}
-		freqScore *= termFrequencyWeight
+		freqScore *= weights.TermFrequency
 		result.Components["term_frequency"] = freqScore
 		result.TotalScore += freqScore
 	}
 
-	const lengthBonusQueryThreshold = 10
-	const lengthBonusCoverageThreshold = 0.8
-	if len(originalQuery) > lengthBonusQueryThreshold && result.QueryCoverage > lengthBonusCoverageThreshold {
-		lengthBonus := lengthBonusWeight
+	if len(originalQuery) > cfg.GetLengthBonusQueryThreshold() && result.QueryCoverage > cfg.GetLengthBonusCoverageThreshold() {
+		lengthBonus := weights.LengthBonus
 		result.Components["length_bonus"] = lengthBonus
 		result.TotalScore += lengthBonus
 	}
@@ -139,9 +133,6 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 		reasons = append(reasons, fmt.Sprintf("%d term occurrences", scoreResult.TermFrequency))
 	}
 
-	const highCoverageThreshold = 0.8
-	const goodCoverageThreshold = 0.5
-
 	if scoreResult.QueryCoverage > highCoverageThreshold {
 		reasons = append(reasons, "high coverage")
 	} else if scoreResult.QueryCoverage > goodCoverageThreshold {
@@ -155,7 +146,7 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 	return strings.Join(reasons, " + ")
 }
 
-func ApplySearchTypeAdjustment(score float64, searchType string, cfg ScoringConfig) float64 {
+func ApplySearchTypeAdjustment(score float64, searchType, chunkType string, cfg ScoringConfig) float64 {
 	adjustments := cfg.GetScoringAdjustments()
 
 	var adjustedScore float64
@@ -174,8 +165,14 @@ func ApplySearchTypeAdjustment(score float64, searchType string, cfg ScoringConf
 		adjustedScore = score
 	}
 
+	if chunkType == "context" {
+		adjustedScore += adjustments.ContextPenalty
+	}
+
 	if adjustedScore > 1.0 {
 		adjustedScore = 1.0
+	} else if adjustedScore < 0 {
+		adjustedScore = 0
 	}
 
 	return adjustedScore
@@ -195,4 +192,94 @@ func containsAnyTerm(text string, terms []string, termMinLength int) bool {
 		}
 	}
 	return false
+}
+
+func CalculateContextScore(chunk *types.ContextChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
+	chunkContent := strings.ToLower(chunk.Content)
+
+	result := ScoreResult{
+		Components: make(map[string]float64),
+	}
+
+	weights := cfg.GetContextChunkWeights()
+
+	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkContent, queryLower) {
+		result.ExactPhraseMatch = true
+		phraseScore := weights.PhraseMatch
+		result.Components["exact_phrase"] = phraseScore
+		result.TotalScore += phraseScore
+	}
+
+	validTerms := 0
+	foundTerms := 0
+	for _, term := range queryTerms {
+		if len(term) >= termMinLength {
+			validTerms++
+			if strings.Contains(chunkContent, term) {
+				foundTerms++
+			}
+		}
+	}
+
+	if validTerms > 0 {
+		result.QueryCoverage = float64(foundTerms) / float64(validTerms)
+		coverageScore := result.QueryCoverage * weights.QueryCoverage
+		result.Components["query_coverage"] = coverageScore
+		result.TotalScore += coverageScore
+	}
+
+	for _, term := range queryTerms {
+		if len(term) >= termMinLength {
+			if isExactWordMatch(chunkContent, term) {
+				result.ExactWordMatches++
+			}
+		}
+	}
+
+	if len(queryTerms) > 0 {
+		exactWordRatio := float64(result.ExactWordMatches) / float64(len(queryTerms))
+		exactWordScore := exactWordRatio * weights.ExactWord
+		result.Components["exact_words"] = exactWordScore
+		result.TotalScore += exactWordScore
+	}
+
+	for _, term := range queryTerms {
+		if len(term) >= termMinLength {
+			result.TermFrequency += strings.Count(chunkContent, term)
+		}
+	}
+
+	if result.TermFrequency > 0 {
+		freqScore := float64(result.TermFrequency) / cfg.GetFrequencyNormalizationFactor()
+		if freqScore > 1.0 {
+			freqScore = 1.0
+		}
+		freqScore *= weights.TermFrequency
+		result.Components["term_frequency"] = freqScore
+		result.TotalScore += freqScore
+	}
+
+	if result.TotalScore > 1.0 {
+		result.TotalScore = 1.0
+	}
+
+	return result
+}
+
+func BuildContextReasonString(scoreResult ScoreResult) string {
+	var reasons []string
+
+	if scoreResult.ExactPhraseMatch {
+		reasons = append(reasons, "exact phrase in file")
+	}
+
+	if scoreResult.ExactWordMatches > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d exact words in file", scoreResult.ExactWordMatches))
+	}
+
+	if len(reasons) == 0 {
+		reasons = append(reasons, "match in file context")
+	}
+
+	return strings.Join(reasons, " + ")
 }

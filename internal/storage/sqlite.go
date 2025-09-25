@@ -50,6 +50,17 @@ func (s *SQLiteStore) initSchema() error {
 		last_modified TIMESTAMP,
 		indexed_at TIMESTAMP
 	);
+	CREATE TABLE IF NOT EXISTS context_chunks (
+		id TEXT PRIMARY KEY,
+		file_path TEXT NOT NULL,
+		language TEXT,
+		content TEXT,
+		imports TEXT,
+		file_comments TEXT,
+		hash TEXT,
+		last_modified TIMESTAMP,
+		indexed_at TIMESTAMP
+	);
 	CREATE TABLE IF NOT EXISTS file_metadata (
 		path TEXT PRIMARY KEY,
 		hash TEXT NOT NULL,
@@ -62,31 +73,66 @@ func (s *SQLiteStore) initSchema() error {
 	return err
 }
 
-func (s *SQLiteStore) StoreChunks(chunks []*types.CodeChunk) error {
+func (s *SQLiteStore) StoreChunks(chunks []types.Chunk) error {
+	codeChunks := []*types.CodeChunk{}
+	contextChunks := []*types.ContextChunk{}
+
+	for _, chunk := range chunks {
+		switch c := chunk.(type) {
+		case *types.CodeChunk:
+			codeChunks = append(codeChunks, c)
+		case *types.ContextChunk:
+			contextChunks = append(contextChunks, c)
+		}
+	}
+
 	tx, err := s.db.Beginx()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.PrepareNamed(`
-		INSERT OR REPLACE INTO code_chunks (
-			id, file_path, func_name, start_line, end_line, content, functions_called, 
-			language, package, signature, doc_string, complexity, dependencies, tags, 
-			hash, last_modified, indexed_at
-		) VALUES (
-			:id, :file_path, :func_name, :start_line, :end_line, :content, :functions_called, 
-			:language, :package, :signature, :doc_string, :complexity, :dependencies, :tags, 
-			:hash, :last_modified, :indexed_at
-		)
-	`)
-	if err != nil {
-		return err
+	if len(codeChunks) > 0 {
+		stmt, err := tx.PrepareNamed(`
+			INSERT OR REPLACE INTO code_chunks (
+				id, file_path, func_name, start_line, end_line, content, functions_called, 
+				language, package, signature, doc_string, complexity, dependencies, tags, 
+				hash, last_modified, indexed_at
+			) VALUES (
+				:id, :file_path, :func_name, :start_line, :end_line, :content, :functions_called, 
+				:language, :package, :signature, :doc_string, :complexity, :dependencies, :tags, 
+				:hash, :last_modified, :indexed_at
+			)
+		`)
+		if err != nil {
+			return err
+		}
+
+		for _, chunk := range codeChunks {
+			if _, err := stmt.Exec(chunk); err != nil {
+				return err
+			}
+		}
 	}
 
-	for _, chunk := range chunks {
-		if _, err := stmt.Exec(chunk); err != nil {
+	if len(contextChunks) > 0 {
+		stmt, err := tx.PrepareNamed(`
+			INSERT OR REPLACE INTO context_chunks (
+				id, file_path, language, content, imports, file_comments, 
+				hash, last_modified, indexed_at
+			) VALUES (
+				:id, :file_path, :language, :content, :imports, :file_comments, 
+				:hash, :last_modified, :indexed_at
+			)
+		`)
+		if err != nil {
 			return err
+		}
+
+		for _, chunk := range contextChunks {
+			if _, err := stmt.Exec(chunk); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -114,7 +160,7 @@ func (s *SQLiteStore) UpdateFileMetadata(meta *types.FileMetadata) error {
 	return err
 }
 
-func (s *SQLiteStore) GetChunksByIDs(ids []string) ([]*types.CodeChunk, error) {
+func (s *SQLiteStore) GetChunksByIDs(ids []string) ([]types.Chunk, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -123,19 +169,63 @@ func (s *SQLiteStore) GetChunksByIDs(ids []string) ([]*types.CodeChunk, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to construct query: %w", err)
 	}
-
 	query = s.db.Rebind(query)
 
-	var chunks []*types.CodeChunk
-	err = s.db.Select(&chunks, query, args...)
+	var codeChunks []*types.CodeChunk
+	err = s.db.Select(&codeChunks, query, args...)
 	if err != nil {
 		return nil, err
 	}
 
-	return chunks, nil
+	query, args, err = sqlx.In("SELECT * FROM context_chunks WHERE id IN (?)", ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to construct query: %w", err)
+	}
+	query = s.db.Rebind(query)
+
+	var contextChunks []*types.ContextChunk
+	err = s.db.Select(&contextChunks, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]types.Chunk, 0, len(codeChunks)+len(contextChunks))
+	for _, c := range codeChunks {
+		result = append(result, c)
+	}
+	for _, c := range contextChunks {
+		result = append(result, c)
+	}
+
+	return result, nil
 }
 
-func (s *SQLiteStore) GetChunksByFunctionNames(funcNames []string) ([]*types.CodeChunk, error) {
+func (s *SQLiteStore) GetContextChunksForFilePaths(paths []string) (map[string]*types.ContextChunk, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+
+	query, args, err := sqlx.In("SELECT * FROM context_chunks WHERE file_path IN (?)", paths)
+	if err != nil {
+		return nil, fmt.Errorf("failed to construct query: %w", err)
+	}
+	query = s.db.Rebind(query)
+
+	var contextChunks []*types.ContextChunk
+	err = s.db.Select(&contextChunks, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	resultMap := make(map[string]*types.ContextChunk)
+	for _, chunk := range contextChunks {
+		resultMap[chunk.FilePath] = chunk
+	}
+
+	return resultMap, nil
+}
+
+func (s *SQLiteStore) GetChunksByFunctionNames(funcNames []string) ([]types.Chunk, error) {
 	if len(funcNames) == 0 {
 		return nil, nil
 	}
@@ -169,16 +259,28 @@ func (s *SQLiteStore) GetChunksByFunctionNames(funcNames []string) ([]*types.Cod
 		return nil, err
 	}
 
-	return chunks, nil
+	result := make([]types.Chunk, len(chunks))
+	for i, c := range chunks {
+		result[i] = c
+	}
+
+	return result, nil
 }
 
 func (s *SQLiteStore) GetChunkIDsForFile(filePath string) ([]string, error) {
-	var chunkIDs []string
-	err := s.db.Select(&chunkIDs, "SELECT id FROM code_chunks WHERE file_path = ?", filePath)
+	var codeChunkIDs []string
+	err := s.db.Select(&codeChunkIDs, "SELECT id FROM code_chunks WHERE file_path = ?", filePath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get chunk IDs for file %s: %w", filePath, err)
+		return nil, fmt.Errorf("failed to get code chunk IDs for file %s: %w", filePath, err)
 	}
-	return chunkIDs, nil
+
+	var contextChunkIDs []string
+	err = s.db.Select(&contextChunkIDs, "SELECT id FROM context_chunks WHERE file_path = ?", filePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get context chunk IDs for file %s: %w", filePath, err)
+	}
+
+	return append(codeChunkIDs, contextChunkIDs...), nil
 }
 
 func (s *SQLiteStore) GetAllTrackedFiles() ([]string, error) {
@@ -199,7 +301,12 @@ func (s *SQLiteStore) DeleteFileData(filePath string) error {
 
 	_, err = tx.Exec("DELETE FROM code_chunks WHERE file_path = ?", filePath)
 	if err != nil {
-		return fmt.Errorf("failed to delete chunks for file %s: %w", filePath, err)
+		return fmt.Errorf("failed to delete code chunks for file %s: %w", filePath, err)
+	}
+
+	_, err = tx.Exec("DELETE FROM context_chunks WHERE file_path = ?", filePath)
+	if err != nil {
+		return fmt.Errorf("failed to delete context chunks for file %s: %w", filePath, err)
 	}
 
 	_, err = tx.Exec("DELETE FROM file_metadata WHERE path = ?", filePath)

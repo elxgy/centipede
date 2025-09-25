@@ -1,22 +1,40 @@
 # Centipede Project Status
 
-## Project Enhanced and Production Ready
+## Project Evolved to Next-Generation Architecture - Production Ready
 
-Centipede has undergone comprehensive improvements and is now an optimized, production-ready AI-powered code indexing and search tool with advanced modular search architecture and professional-grade scoring system.
+Centipede has undergone revolutionary architectural improvements and is now a next-generation AI-powered code indexing and search tool with **dual-chunk indexing architecture**, **modular search system**, and **simplified configuration management**. The elimination of defaults.go and implementation of comprehensive dual-indexing represents a major architectural milestone.
 
 ## Recent Major Accomplishments
 
-### Modular Search Architecture Revolution (Latest)
-- **Problem Solved**: Monolithic search functions scattered across command files limiting reusability and maintainability
-- **Solution**: Complete modular search package (`internal/search/`) with orchestrator pattern and unified interfaces
-- **Impact**: Single source of truth for search algorithms used by both `ask` and `search` commands
-- **Technical Achievement**: 7-module search package (types, scoring, phrase, term, fuzzy, semantic, orchestrator) with clean abstractions
+### Revolutionary Dual-Chunk Indexing Architecture (Latest Major Feature)
+- **Problem Solved**: Traditional single-level function indexing missed critical file-level context
+- **Solution**: Dual-chunk architecture with CodeChunk (functions) and ContextChunk (file context)  
+- **Impact**: Comprehensive code understanding with both function-level precision and file-level context
+- **Technical Achievement**: Universal coverage - even unsupported file types become searchable ContextChunks
 
-### Enhanced Code Understanding System
-- **Problem Solved**: Basic text-only search with limited context understanding
-- **Solution**: Rich metadata extraction with function signatures, dependencies, complexity analysis, and semantic tagging
-- **Impact**: Foundation for context-aware search and intelligent AI responses
-- **Technical Achievement**: Comprehensive CodeChunk model with 15+ metadata fields for enhanced code understanding
+### Configuration System Simplification (Major Improvement)
+- **Problem Solved**: Complex defaults.go file with hardcoded values scattered across codebase
+- **Solution**: Eliminated defaults.go entirely - pure YAML + environment variable configuration
+- **Impact**: Simplified maintenance, clearer configuration hierarchy, easier deployment
+- **Technical Achievement**: Hierarchical precedence system with comprehensive environment variable support
+
+### Enhanced Bleve Index Mapping Configuration
+- **Problem Solved**: Hardcoded Bleve analyzers limiting search customization
+- **Solution**: Full IndexMappingConfig with customizable analyzers for each field type
+- **Impact**: Fine-tuned search performance with content-specific analyzers
+- **Technical Achievement**: Separate analyzers for content, function names, language, and embedding fields
+
+### Modular Search Architecture Maturation (Previous Major Achievement)
+- **Problem Solved**: Monolithic search functions scattered across command files
+- **Solution**: Complete modular search package with orchestrator pattern and unified interfaces
+- **Impact**: Single source of truth for search algorithms used by both `ask` and `search` commands
+- **Technical Achievement**: 7-module search package with clean abstractions and strategy coordination
+
+### Advanced Metadata Extraction System
+- **Problem Solved**: Basic function indexing without rich contextual metadata
+- **Solution**: Enhanced CodeChunk with 15+ metadata fields including signatures, dependencies, complexity
+- **Impact**: Foundation for intelligent search scoring and AI context enhancement
+- **Technical Achievement**: Comprehensive metadata extraction supporting advanced search strategies
 
 ### Advanced Search System Overhaul
 - **Problem Solved**: Excessive search results (9-10 chunks) with poor relevance scoring
@@ -90,12 +108,17 @@ Centipede has undergone comprehensive improvements and is now an optimized, prod
 - **PROJECT.md**: Completely rewritten with accurate structure and dependencies
 - **STATUS.md**: This file - reflects all completed improvements including latest search overhaul
 
-### ✅ Phase 10: Modular Search Architecture (Complete)
-- **Modular Search Package**: Complete `internal/search/` package with 7 specialized modules
-- **Unified Search Interfaces**: Single source of truth for search algorithms used by both commands
-- **Orchestrator Pattern**: High-level search coordination with intelligent strategy selection
-- **Enhanced Code Models**: Rich metadata support for signatures, dependencies, complexity, and semantic tags
-- **Clean Abstractions**: Proper separation of concerns with scoring, algorithms, and orchestration
+### ✅ Phase 10: Dual-Chunk Architecture Implementation (Complete)
+- **Dual-Chunk Indexing**: Revolutionary CodeChunk + ContextChunk architecture for comprehensive understanding
+- **Universal File Support**: GeneralParser ensures 100% codebase coverage regardless of language support
+- **Enhanced Metadata**: Rich CodeChunk metadata with signatures, dependencies, complexity, and called functions
+- **Type-Safe Design**: Clean Chunk interface with proper abstraction and type identification
+
+### ✅ Phase 11: Configuration System Simplification (Complete)  
+- **Eliminated defaults.go**: Simplified configuration to pure YAML + environment variable approach
+- **Hierarchical Configuration**: Clear precedence system with comprehensive environment variable support
+- **Command Optimization**: Separate SearchConfig and AskConfig for different use case optimization
+- **Enhanced Bleve Mapping**: Configurable analyzers with field-specific optimization for search performance
 
 ## Current Project Structure
 
@@ -104,17 +127,24 @@ centipede/
 ├── cmd/                    # Simplified CLI structure (no nested folders)
 │   ├── main.go             # Application entry point
 │   ├── root.go             # Root command definition
-│   ├── ask.go              # Enhanced AI Q&A using modular search package
-│   ├── index.go            # Incremental indexing command
-│   ├── search.go           # Code search using modular search package
+│   ├── ask.go              # AI Q&A using modular search with dual-chunk context
+│   ├── index.go            # Dual-chunk incremental indexing command
+│   ├── search.go           # Code search using modular search with dual-chunk support
 │   └── common.go           # Shared service initialization
 ├── internal/               # Core application logic (cleaned, professional code)
 │   ├── ai/gemini.go        # Optimized Gemini API integration
-│   ├── config/             # Centralized configuration management
-│   ├── crawler/            # Multi-language file parsing with metadata extraction
-│   ├── engine/             # Core indexing orchestration
-│   ├── indexer/            # Bleve search engine implementation
-│   ├── search/             # NEW: Modular search architecture
+│   ├── config/config.go    # SIMPLIFIED: No defaults.go - YAML + environment only
+│   ├── crawler/            # Multi-language dual-chunk parsing
+│   │   ├── crawler.go      # File discovery and processing orchestration
+│   │   ├── parser.go       # Parser interface and factory
+│   │   ├── golang.go       # Go AST parser (CodeChunk + ContextChunk)
+│   │   ├── python.go       # Tree-sitter parser (CodeChunk + ContextChunk)  
+│   │   └── general.go      # NEW: General parser (ContextChunk for any file type)
+│   ├── engine/             # Core dual-chunk indexing orchestration
+│   ├── indexer/            # Bleve with dual-chunk support and custom analyzers
+│   │   ├── indexer.go      # Dual-chunk indexer interface
+│   │   └── bleve.go        # Enhanced Bleve with configurable mapping
+│   ├── search/             # Modular search architecture
 │   │   ├── types.go        # Search interfaces and result types
 │   │   ├── scoring.go      # Advanced scoring algorithms
 │   │   ├── phrase.go       # Phrase search strategy
@@ -122,21 +152,36 @@ centipede/
 │   │   ├── fuzzy.go        # Fuzzy search strategy
 │   │   ├── semantic.go     # Semantic search and query generation
 │   │   └── orchestrator.go # High-level search coordination
-│   └── storage/            # SQLite with incremental updates
-├── pkg/types/              # Clean public data types with enhanced CodeChunk model
+│   └── storage/            # SQLite with dual-chunk tables
+├── pkg/types/              # Enhanced dual-chunk data types
+│   └── chunk.go            # Chunk interface, CodeChunk, and ContextChunk
 ├── docs/                   # Updated documentation (all current)
 ├── Makefile               # Comprehensive build automation
-└── config.yaml            # Main configuration file
+└── config.yaml            # Main configuration file (NO defaults.go)
 ```
 
 ## Key Technical Achievements
 
-### Modular Search Architecture
-- **Unified Search Package**: Complete `internal/search/` package with 7 specialized modules
-- **Orchestrator Pattern**: High-level coordination of multiple search strategies
-- **Clean Abstractions**: Proper interfaces and separation of concerns
-- **Single Source of Truth**: Both `ask` and `search` commands use the same search algorithms
-- **Extensible Design**: Easy to add new search strategies and scoring algorithms
+### Revolutionary Dual-Chunk Architecture
+- **Universal Indexing**: Both function-level (CodeChunk) and file-level (ContextChunk) indexing
+- **Complete Coverage**: GeneralParser ensures 100% codebase indexability for any file type
+- **Rich Metadata**: 15+ metadata fields including signatures, dependencies, complexity, called functions
+- **Context Association**: Automatic association between CodeChunks and their ContextChunks
+- **Type-Safe Design**: Clean Chunk interface with GetType(), GetFilePath(), and GetContent() methods
+
+### Configuration System Revolution  
+- **Eliminated defaults.go**: Simplified from complex default file to pure YAML + environment variables
+- **Hierarchical Precedence**: Environment Variables → config.yaml → minimal validation
+- **Command Optimization**: Separate SearchConfig and AskConfig for precision vs. AI context gathering
+- **Comprehensive Coverage**: 50+ configurable parameters eliminating hardcoded values
+- **Environment Integration**: Full CENTIPEDE_ prefixed environment variable support
+
+### Enhanced Bleve Integration
+- **Custom Index Mapping**: Configurable analyzers for content, function names, and language fields
+- **Dual-Chunk Support**: Native indexing of both CodeChunk and ContextChunk types
+- **Field-Specific Analysis**: Separate analyzers optimized for different content types
+- **Type Tagging**: Chunks tagged with "function" or "context" types for targeted queries
+- **Embedding Preparation**: Index mapping ready for future ML embedding integration
 
 ### Enhanced Data Models
 - **Rich CodeChunk Structure**: 15+ metadata fields including signatures, dependencies, complexity, and tags

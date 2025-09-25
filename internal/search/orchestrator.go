@@ -9,11 +9,44 @@ import (
 	"github.com/Cabritto-Corps/centipede/internal/storage"
 )
 
-func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig) ([]*SearchResult, error) {
+func enrichResults(results map[string]*SearchResult, store storage.Storage) error {
+	filePaths := make(map[string]bool)
+	for _, res := range results {
+		if res.Chunk.GetType() == "function" {
+			filePaths[res.Chunk.GetFilePath()] = true
+		}
+	}
+
+	if len(filePaths) == 0 {
+		return nil
+	}
+
+	paths := make([]string, 0, len(filePaths))
+	for path := range filePaths {
+		paths = append(paths, path)
+	}
+
+	contextMap, err := store.GetContextChunksForFilePaths(paths)
+	if err != nil {
+		return err
+	}
+
+	for _, res := range results {
+		if res.Chunk.GetType() == "function" {
+			if ctxChunk, ok := contextMap[res.Chunk.GetFilePath()]; ok {
+				res.AttachedContext = ctxChunk
+			}
+		}
+	}
+
+	return nil
+}
+
+func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
 	queryLower := strings.ToLower(query)
 	queryTerms := strings.Fields(queryLower)
 	allResults := make(map[string]*SearchResult)
-	cfg := SearchScoringConfig{searchCfg}
+	cfg := SearchScoringConfig{Search: searchCfg, Scoring: scoringCfg}
 
 	results1, err := PerformPhraseSearch(idx, store, query, queryLower, queryTerms, cfg, searchCfg.MaxResults)
 	if err != nil {
@@ -34,6 +67,10 @@ func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query 
 		}
 	}
 
+	if err := enrichResults(allResults, store); err != nil {
+		return nil, err
+	}
+
 	var results []*SearchResult
 	for _, result := range allResults {
 		if result.Score >= searchCfg.MinScoreThreshold {
@@ -51,11 +88,11 @@ func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query 
 	return results, nil
 }
 
-func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, askCfg config.AskConfig) ([]*SearchResult, error) {
+func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, askCfg config.AskConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
 	queryLower := strings.ToLower(query)
 	queryTerms := strings.Fields(queryLower)
 	allResults := make(map[string]*SearchResult)
-	cfg := AskScoringConfig{askCfg}
+	cfg := AskScoringConfig{Ask: askCfg, Scoring: scoringCfg}
 
 	results1, err := PerformPhraseSearch(idx, store, query, queryLower, queryTerms, cfg, askCfg.MaxResults)
 	if err != nil {
@@ -74,6 +111,10 @@ func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, 
 		if err == nil {
 			MergeResults(allResults, results3)
 		}
+	}
+
+	if err := enrichResults(allResults, store); err != nil {
+		return nil, err
 	}
 
 	var results []*SearchResult

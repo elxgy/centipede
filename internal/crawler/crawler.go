@@ -71,9 +71,25 @@ func (c *Crawler) shouldExclude(path string, d os.DirEntry) bool {
 	return false
 }
 
+func SupportedLanguages() []string {
+	return []string{"go", "python"}
+}
+
+func LanguageExtensions() map[string]string {
+	return map[string]string{
+		".go": "go",
+		".py": "python",
+	}
+}
+
+func GetLanguageFromExtension(ext string) (string, bool) {
+	lang, ok := LanguageExtensions()[ext]
+	return lang, ok
+}
+
 func (c *Crawler) isSupported(path string) bool {
 	ext := filepath.Ext(path)
-	lang, ok := config.GetLanguageFromExtension(ext)
+	lang, ok := GetLanguageFromExtension(ext)
 	if !ok {
 		return false
 	}

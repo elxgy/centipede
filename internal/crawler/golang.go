@@ -7,13 +7,15 @@ import (
 	"go/token"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/google/uuid"
 )
 
 type GoParser struct{}
 
-func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
+func (p *GoParser) Parse(filePath string) ([]types.Chunk, error) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, filePath, nil, parser.ParseComments)
 	if err != nil {
@@ -24,48 +26,77 @@ func (p *GoParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 	if err != nil {
 		return nil, err
 	}
+	contentStr := string(content)
+	lines := strings.Split(contentStr, "\n")
 
-	lines := strings.Split(string(content), "\n")
+	var chunks []types.Chunk
+	var contextFields strings.Builder
 
-	var chunks []*types.CodeChunk
-	ast.Inspect(file, func(n ast.Node) bool {
-		fn, ok := n.(*ast.FuncDecl)
-		if !ok {
-			return true
+	var imports []string
+	for _, i := range file.Imports {
+		imports = append(imports, i.Path.Value)
+	}
+
+	var fileComments string
+	if file.Doc != nil {
+		fileComments = file.Doc.Text()
+		contextFields.WriteString(fileComments)
+		contextFields.WriteString("\n\n")
+	}
+
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			startLine := fset.Position(fn.Pos()).Line
+			endLine := fset.Position(fn.End()).Line
+
+			if startLine == 0 || endLine == 0 || startLine > endLine {
+				continue
+			}
+
+			chunkContent := strings.Join(lines[startLine-1:endLine], "\n")
+
+			var doc string
+			if fn.Doc != nil {
+				doc = fn.Doc.Text()
+			}
+
+			functionsCalled := extractFunctionCalls(fn)
+
+			id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
+			codeChunk := &types.CodeChunk{
+				ID:              id,
+				FilePath:        filePath,
+				FuncName:        fn.Name.Name,
+				StartLine:       startLine,
+				EndLine:         endLine,
+				Content:         chunkContent,
+				FunctionsCalled: functionsCalled,
+				Language:        "go",
+				Package:         file.Name.Name,
+				DocString:       doc,
+				IndexedAt:       time.Now(),
+			}
+			chunks = append(chunks, codeChunk)
+		} else {
+			start := fset.Position(decl.Pos()).Offset
+			end := fset.Position(decl.End()).Offset
+			if start >= 0 && end > start && end <= len(contentStr) {
+				contextFields.WriteString(contentStr[start:end])
+				contextFields.WriteString("\n\n")
+			}
 		}
+	}
 
-		startLine := fset.Position(fn.Pos()).Line
-		endLine := fset.Position(fn.End()).Line
-
-		if startLine == 0 || endLine == 0 || startLine > endLine {
-			return true
-		}
-
-		chunkContent := strings.Join(lines[startLine-1:endLine], "\n")
-
-		var doc string
-		if fn.Doc != nil {
-			doc = fn.Doc.Text()
-		}
-
-		functionsCalled := extractFunctionCalls(fn)
-
-		id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
-		chunks = append(chunks, &types.CodeChunk{
-			ID:              id,
-			FilePath:        filePath,
-			FuncName:        fn.Name.Name,
-			StartLine:       startLine,
-			EndLine:         endLine,
-			Content:         chunkContent,
-			FunctionsCalled: functionsCalled,
-			Language:        "go",
-			Package:         file.Name.Name,
-			DocString:       doc,
-		})
-
-		return true
-	})
+	contextChunk := &types.ContextChunk{
+		ID:           uuid.New().String(),
+		FilePath:     filePath,
+		Language:     "go",
+		Content:      contextFields.String(),
+		Imports:      imports,
+		FileComments: fileComments,
+		IndexedAt:    time.Now(),
+	}
+	chunks = append(chunks, contextChunk)
 
 	return chunks, nil
 }

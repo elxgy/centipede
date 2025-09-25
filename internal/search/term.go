@@ -3,6 +3,7 @@ package search
 import (
 	"github.com/Cabritto-Corps/centipede/internal/indexer"
 	"github.com/Cabritto-Corps/centipede/internal/storage"
+	"github.com/Cabritto-Corps/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 )
 
@@ -28,15 +29,29 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 		}
 
 		for _, chunk := range chunks {
-			if _, exists := results[chunk.ID]; !exists {
-				scoreResult := CalculateScore(chunk, "", queryLower, queryTerms, cfg, false, termMinLength)
-				finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", cfg)
-				reason := BuildReasonString(chunk, queryLower, queryTerms, scoreResult)
+			if codeChunk, ok := chunk.(*types.CodeChunk); ok {
+				if _, exists := results[codeChunk.ID]; !exists {
+					scoreResult := CalculateScore(codeChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", "function", cfg)
+					reason := BuildReasonString(codeChunk, queryLower, queryTerms, scoreResult)
 
-				results[chunk.ID] = &SearchResult{
-					Chunk:  chunk,
-					Score:  finalScore,
-					Reason: reason,
+					results[codeChunk.ID] = &SearchResult{
+						Chunk:  codeChunk,
+						Score:  finalScore,
+						Reason: reason,
+					}
+				}
+			} else if contextChunk, ok := chunk.(*types.ContextChunk); ok {
+				if _, exists := results[contextChunk.ID]; !exists {
+					scoreResult := CalculateContextScore(contextChunk, "", queryLower, queryTerms, cfg, false, termMinLength)
+					finalScore := ApplySearchTypeAdjustment(scoreResult.TotalScore, "term", "context", cfg)
+					reason := BuildContextReasonString(scoreResult)
+
+					results[contextChunk.ID] = &SearchResult{
+						Chunk:  contextChunk,
+						Score:  finalScore,
+						Reason: reason,
+					}
 				}
 			}
 		}

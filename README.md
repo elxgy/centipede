@@ -74,7 +74,7 @@ Centipede uses a hierarchical configuration system with the following precedence
 
 1. **Environment Variables** (highest priority) - Use `CENTIPEDE_` prefix
 2. **Configuration File** (`config.yaml`) - Project-specific settings  
-3. **Default Values** (lowest priority) - Built-in sensible defaults
+3. **Built-in Validation** (lowest priority) - Minimal fallbacks for essential values
 
 ### Environment Variables (.env file)
 
@@ -86,23 +86,12 @@ GEMINI_API_KEY=your_actual_api_key_here
 
 # Optional: Override any config setting with CENTIPEDE_ prefix
 CENTIPEDE_AI_MODEL="gemini-2.5-flash-lite"
-CENTIPEDE_AI_MAX_TOKENS=8000
+CENTIPEDE_AI_MAX_TOKENS=2000
 CENTIPEDE_AI_TEMPERATURE=0.1
 CENTIPEDE_AI_THINKING_BUDGET=0
 
-CENTIPEDE_LOGGING_LEVEL=info
+CENTIPEDE_LOGGING_LEVEL=debug
 CENTIPEDE_LOGGING_FORMAT=text
-
-CENTIPEDE_SEARCH_MAX_CONTEXT_CHUNKS=5
-CENTIPEDE_SEARCH_FULL_QUERY_LIMIT=8
-CENTIPEDE_SEARCH_FULL_QUERY_THRESHOLD=0.2
-CENTIPEDE_SEARCH_KEYWORD_LIMIT=3
-CENTIPEDE_SEARCH_KEYWORD_THRESHOLD=0.15
-CENTIPEDE_SEARCH_KEYWORD_MIN_LENGTH=4
-CENTIPEDE_SEARCH_MAX_KEYWORDS=4
-CENTIPEDE_SEARCH_FALLBACK_LIMIT=2
-CENTIPEDE_SEARCH_FALLBACK_THRESHOLD=0.1
-
 ```
 
 ### Configuration File (config.yaml)
@@ -114,20 +103,30 @@ The `config.yaml` file contains project-wide settings that can be committed to v
 project:
   root_path: "."
   exclude_patterns:
-    - "vendor/*"
+    - "vendor/**"
     - "*.test"
-    - ".git/*"
-    - "node_modules/*"
-    - "__pycache__/*"
+    - ".git/**"
+    - "node_modules/**"
+    - "__pycache__/**"
     - "*.pyc"
-    - ".pytest_cache/*"
+    - ".pytest_cache/**"
     - "*.so"
     - "*.dll"
     - "*.exe"
-    - "build/*"
-    - "dist/*"
-    - ".venv/*"
-    - "venv/*"
+    - "build/**"
+    - "dist/**"
+    - ".venv/**"
+    - "venv/**"
+    - "env/**"
+    - ".env/**"
+    - "virtualenv/**"
+    - ".virtualenv/**"
+    - "**/site-packages/**"
+    - ".tox/**"
+    - ".coverage/**"
+    - "*.egg-info/**"
+    - "**/lib64/**"
+    - "**/lib/**"
 
 indexing:
   batch_size: 100
@@ -147,46 +146,85 @@ indexing:
     embedding_field_name: "embedding"
     code_chunk_doc_name: "CodeChunk"
 
+# Shared Scoring Configuration (used by both search and ask commands)
+scoring:
+  # Scoring Adjustments (additive penalties/bonuses)
+  adjustments:
+    phrase_boost: 0.1           # Boost for exact phrase matches
+    term_baseline: 0.0          # Baseline for term searches
+    fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
+    semantic_penalty: -0.02     # Minimal penalty for semantic searches
+    architectural_boost: 0.15   # Higher boost for architectural patterns
+    context_penalty: -0.05      # Penalty for context chunks (ask only)
+
+  # Scoring Weights for CodeChunks
+  code_chunk_weights:
+    phrase_match: 0.40
+    query_coverage: 0.25
+    exact_word: 0.20
+    term_frequency: 0.10
+    length_bonus: 0.05
+  
+  # Scoring Weights for ContextChunks  
+  context_chunk_weights:
+    phrase_match: 0.50
+    query_coverage: 0.30
+    exact_word: 0.15
+    term_frequency: 0.05
+
+  # Score Normalization Parameters
+  frequency_normalization_factor: 10.0
+  length_bonus_query_threshold: 10
+  length_bonus_coverage_threshold: 0.8
+
 search:
   max_results: 15
-  similarity_threshold: 0.7
-  context_window: 10
   include_locations: false
-  max_context_chunks: 12        # Increased for better broad question coverage
-  full_query_limit: 12         # Increased for broader search
-  full_query_threshold: 0.1    # Lowered threshold for broader matching  
-  keyword_limit: 8             # Increased for more keyword results
-  keyword_threshold: 0.08      # Lowered for broader matching
-  keyword_min_length: 3        # Reduced minimum length for broader keywords
-  max_keywords: 6              # Increased keyword count
-  fallback_limit: 4            # Increased fallback results 
-  fallback_threshold: 0.05     # Lowered for broader fallback matching
   
   # Intelligent Search Configuration
   phrase_search_threshold: 0.15 # Lowered for broader phrase matching
   term_search_threshold: 0.08   # Lowered for broader term matching
   fuzzy_search_threshold: 0.03  # Lowered for broader fuzzy matching
-  phrase_base_score: 0.8        # Base score for phrase matches
-  term_base_score: 0.4          # Base score for term matches
-  partial_base_score: 0.2       # Base score for partial matches
   function_name_boost: 0.2      # Score boost for function name matches
-  exact_word_boost: 0.2         # Score boost for exact word matches
-  frequency_boost: 0.1          # Score boost per additional occurrence
-  existing_result_boost: 0.1    # Score boost for terms in existing results
   term_min_length: 3            # Minimum length for search terms
-  min_results_for_fuzzy: 2      # Lowered threshold for fuzzy search activation
-  max_final_results: 12         # Increased final results for broad questions
-  min_score_threshold: 0.05     # Lowered minimum score threshold
+  min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
+  max_final_results: 8          # Increased final results for broad questions
+  min_score_threshold: 0.3      # Lowered minimum score threshold
 
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 12     # Increased called functions for better context
-  called_function_depth: 2      # Depth of function call chain to follow  
-  max_total_context_chunks: 15    # Increased total chunks for comprehensive context
+  max_called_functions: 10        # Increased called functions for better context
+  max_total_context_chunks: 10    # Increased total chunks for comprehensive context
+
+ask:
+  # AI-optimized search configuration for broader context gathering
+  max_results: 45                    # More initial results for comprehensive search
+  max_final_results: 15              # More final results for AI analysis
+  max_context_chunks: 36             # More context chunks for thorough coverage
+  min_score_threshold: 0.08          # Lower threshold for broader matching
+  phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
+  term_search_threshold: 0.09        # Lower threshold for more term matches  
+  fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
+  min_results_for_fuzzy: 2           # Earlier fuzzy search activation
+  term_min_length: 3                 # Minimum length for search terms
+  function_name_boost: 0.2           # Higher boost for function name matches
+
+  # Semantic expansion for broader context discovery
+  enable_semantic_expansion: true    # Enable semantic query expansion
+  semantic_expansion_limit: 6        # Max semantic queries per expansion
+
+  # Architectural search for overview questions  
+  enable_architectural_search: true  # Enable architectural pattern detection
+  architectural_search_limit: 4      # Max architectural search results
+
+  # Called functions configuration for ask command
+  include_called_functions: true     # Include functions called by primary results
+  max_called_functions: 10           # More called functions for richer context
+  max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
 ai:
   model: "gemini-2.5-flash-lite"
-  max_tokens: 8000
+  max_tokens: 2000
   temperature: 0.1
   thinking_budget: 0
 
@@ -222,15 +260,19 @@ Additional languages can be added by implementing the parser interface in `inter
 
 ## How It Works
 
-1. **Indexing**: Centipede crawls your project directory and extracts functions using language-specific parsers with rich metadata extraction
-2. **Storage**: Code chunks with enhanced metadata are stored in SQLite and indexed using Bleve for fast search
-3. **Incremental Updates**: Only changed files are reprocessed, with automatic cleanup of deleted files
-4. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search across both `search` and `ask` commands using:
+1. **Dual-Chunk Indexing**: Centipede uses an advanced dual-indexing architecture:
+   - **CodeChunk**: Individual functions/methods with rich metadata (signatures, dependencies, complexity, called functions)
+   - **ContextChunk**: File-level context (imports, globals, comments, non-function declarations)
+   - **GeneralParser**: Unsupported file types are indexed as single ContextChunks for 100% codebase coverage
+2. **Language-Specific Parsing**: Go (AST) and Python (Tree-sitter) parsers extract structured information
+3. **Storage**: All chunks are stored in SQLite and indexed using Bleve for lightning-fast full-text search
+4. **Incremental Updates**: Hash-based change detection ensures only modified files are reprocessed
+5. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search:
    - **Strategy Coordination**: Orchestrator pattern coordinates phrase, term, fuzzy, and semantic search strategies
-   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and score normalization
+   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and 0.0-1.0 normalization
    - **Result Merging**: Intelligent deduplication and merging of results from multiple strategies
-   - **Context Enhancement**: Function relationship analysis and called function discovery for comprehensive context
-5. **AI Context**: Enhanced search results provide rich context to Gemini 2.5 Flash for accurate explanations
+   - **Context Enhancement**: Automatic enrichment with file-level context for comprehensive understanding
+6. **AI Context**: Both CodeChunks and ContextChunks provide rich, structured context to Gemini 2.5 Flash
 
 The modular search architecture ensures both `search` and `ask` commands deliver consistent, high-quality results through a unified interface. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -326,7 +368,7 @@ make clean
 centipede/
 ├── cmd/                    # CLI application entry point
 ├── internal/               # Private application code
-│   ├── search/             # Modular search package (NEW ARCHITECTURE)
+│   ├── search/             # Modular search package with unified interfaces
 │   │   ├── types.go        # Search interfaces and result types
 │   │   ├── orchestrator.go # Strategy coordination and merging
 │   │   ├── scoring.go      # Advanced scoring algorithms
@@ -335,13 +377,20 @@ centipede/
 │   │   ├── fuzzy.go        # Fuzzy search strategy
 │   │   └── semantic.go     # Semantic search strategy
 │   ├── ai/                 # Gemini API integration
-│   ├── config/             # Configuration management
-│   ├── crawler/            # File parsing and extraction
+│   ├── config/             # Configuration management (NO defaults.go)
+│   ├── crawler/            # Multi-language parsing with dual-chunk extraction
+│   │   ├── crawler.go      # File discovery and processing
+│   │   ├── parser.go       # Parser interface and factory
+│   │   ├── golang.go       # Go AST parser (CodeChunk + ContextChunk)
+│   │   ├── python.go       # Python tree-sitter parser (CodeChunk + ContextChunk)
+│   │   └── general.go      # General parser for unsupported files (ContextChunk only)
 │   ├── engine/             # Core indexing orchestration
-│   ├── indexer/            # Bleve search engine integration
+│   ├── indexer/            # Bleve search engine with dual-chunk support
+│   │   ├── indexer.go      # Indexer interface
+│   │   └── bleve.go        # Bleve implementation with custom mapping
 │   └── storage/            # SQLite database layer
-├── pkg/types/              # Enhanced data models
-│   └── chunk.go            # Rich CodeChunk structure with metadata
+├── pkg/types/              # Core data models
+│   └── chunk.go            # Chunk interface, CodeChunk, and ContextChunk types
 ├── docs/                   # Documentation
 │   ├── DEVELOPMENT.md      # Development guide and architecture
 │   ├── STATUS.md           # Project status and accomplishments
@@ -358,8 +407,8 @@ To add support for a new programming language:
 
 1. Implement the `Parser` interface in `internal/crawler/`
 2. Update `GetParser()` function to handle the new language
-3. Add language to supported list in `internal/config/defaults.go`
-4. Add file extensions to `LanguageExtensions()` mapping
+3. Add language to supported list in `config.yaml` under `indexing.languages`
+4. Add file extensions to `LanguageExtensions()` mapping (if needed)
 5. Add tests for the new parser
 
 ## Security Considerations

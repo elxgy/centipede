@@ -4,15 +4,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/google/uuid"
 	sitter "github.com/smacker/go-tree-sitter"
 	"github.com/smacker/go-tree-sitter/python"
 )
 
 type PythonParser struct{}
 
-func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
+func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 	content, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, err
@@ -26,7 +28,22 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 		return nil, err
 	}
 
-	q, err := sitter.NewQuery([]byte(`
+	var chunks []types.Chunk
+
+	// Extract file-level context
+	imports := extractPythonImports(tree.RootNode(), content)
+	contextChunk := &types.ContextChunk{
+		ID:           uuid.New().String(),
+		FilePath:     filePath,
+		Language:     "python",
+		Content:      string(content), // Simple approach for now
+		Imports:      imports,
+		IndexedAt:    time.Now(),
+	}
+	chunks = append(chunks, contextChunk)
+
+	// Extract functions
+	funcQuery, err := sitter.NewQuery([]byte(`
 		(function_definition
 			name: (identifier) @name)
 			@function
@@ -36,9 +53,8 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 	}
 
 	qc := sitter.NewQueryCursor()
-	qc.Exec(q, tree.RootNode())
+	qc.Exec(funcQuery, tree.RootNode())
 
-	var chunks []*types.CodeChunk
 	for {
 		m, ok := qc.NextMatch()
 		if !ok {
@@ -50,7 +66,7 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 		var funcNode *sitter.Node
 
 		for _, c := range m.Captures {
-			captureName := q.CaptureNameForId(c.Index)
+			captureName := funcQuery.CaptureNameForId(c.Index)
 			if captureName == "name" {
 				funcName = c.Node.Content(content)
 			} else if captureName == "function" {
@@ -66,7 +82,7 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 			functionsCalled := extractPythonFunctionCalls(funcNode, content)
 
 			id := fmt.Sprintf("%s:%s@%d", filePath, funcName, startLine)
-			chunks = append(chunks, &types.CodeChunk{
+			codeChunk := &types.CodeChunk{
 				ID:              id,
 				FilePath:        filePath,
 				FuncName:        funcName,
@@ -75,11 +91,52 @@ func (p *PythonParser) Parse(filePath string) ([]*types.CodeChunk, error) {
 				Content:         funcContent,
 				FunctionsCalled: functionsCalled,
 				Language:        "python",
-			})
+				IndexedAt:       time.Now(),
+			}
+			chunks = append(chunks, codeChunk)
 		}
 	}
 
 	return chunks, nil
+}
+
+func extractPythonImports(root *sitter.Node, content []byte) []string {
+	var imports []string
+	seen := make(map[string]bool)
+
+	importQuery, err := sitter.NewQuery([]byte(`
+		(import_statement name: (dotted_name) @import)
+		(import_from_statement 
+			module_name: (dotted_name) @from_import
+			name: (dotted_name (identifier) @name)*)
+	`), python.GetLanguage())
+	if err != nil {
+		return imports
+	}
+
+	qc := sitter.NewQueryCursor()
+	qc.Exec(importQuery, root)
+
+	for {
+		m, ok := qc.NextMatch()
+		if !ok {
+			break
+		}
+		m = qc.FilterPredicates(m, content)
+
+		var importName string
+		for _, c := range m.Captures {
+			captureName := importQuery.CaptureNameForId(c.Index)
+			if captureName == "import" || captureName == "from_import" {
+				importName = c.Node.Content(content)
+				if !seen[importName] {
+					imports = append(imports, importName)
+					seen[importName] = true
+				}
+			}
+		}
+	}
+	return imports
 }
 
 func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string {
