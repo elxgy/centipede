@@ -86,12 +86,12 @@ search:
   function_name_boost: 0.2      # Score boost for function name matches
   term_min_length: 3            # Minimum length for search terms
   min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
-  max_final_results: 8         # Increased final results for broad questions
-  min_score_threshold: 0.3    # Lowered minimum score threshold
+  max_final_results: 8          # Increased final results for broad questions
+  min_score_threshold: 0.3      # Lowered minimum score threshold
 
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 10     # Increased called functions for better context
+  max_called_functions: 10        # Increased called functions for better context
   max_total_context_chunks: 10    # Increased total chunks for comprehensive context
 
 ask:
@@ -105,7 +105,7 @@ ask:
   fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
   min_results_for_fuzzy: 2           # Earlier fuzzy search activation
   term_min_length: 3                 # Minimum length for search terms
-  function_name_boost: 0.2          # Higher boost for function name matches
+  function_name_boost: 0.2           # Higher boost for function name matches
 
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
@@ -117,7 +117,7 @@ ask:
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
-  max_called_functions: 10        # More called functions for richer context
+  max_called_functions: 10           # More called functions for richer context
   max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
 ai:

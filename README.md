@@ -146,6 +146,37 @@ indexing:
     embedding_field_name: "embedding"
     code_chunk_doc_name: "CodeChunk"
 
+# Shared Scoring Configuration (used by both search and ask commands)
+scoring:
+  # Scoring Adjustments (additive penalties/bonuses)
+  adjustments:
+    phrase_boost: 0.1           # Boost for exact phrase matches
+    term_baseline: 0.0          # Baseline for term searches
+    fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
+    semantic_penalty: -0.02     # Minimal penalty for semantic searches
+    architectural_boost: 0.15   # Higher boost for architectural patterns
+    context_penalty: -0.05      # Penalty for context chunks (ask only)
+
+  # Scoring Weights for CodeChunks
+  code_chunk_weights:
+    phrase_match: 0.40
+    query_coverage: 0.25
+    exact_word: 0.20
+    term_frequency: 0.10
+    length_bonus: 0.05
+  
+  # Scoring Weights for ContextChunks  
+  context_chunk_weights:
+    phrase_match: 0.50
+    query_coverage: 0.30
+    exact_word: 0.15
+    term_frequency: 0.05
+
+  # Score Normalization Parameters
+  frequency_normalization_factor: 10.0
+  length_bonus_query_threshold: 10
+  length_bonus_coverage_threshold: 0.8
+
 search:
   max_results: 15
   include_locations: false
@@ -157,40 +188,13 @@ search:
   function_name_boost: 0.2      # Score boost for function name matches
   term_min_length: 3            # Minimum length for search terms
   min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
-  max_final_results: 8         # Increased final results for broad questions
-  min_score_threshold: 0.3    # Lowered minimum score threshold
+  max_final_results: 8          # Increased final results for broad questions
+  min_score_threshold: 0.3      # Lowered minimum score threshold
 
   # Context Enhancement Configuration
   include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 10     # Increased called functions for better context
+  max_called_functions: 10        # Increased called functions for better context
   max_total_context_chunks: 10    # Increased total chunks for comprehensive context
-
-  # Search Type Scoring Adjustments (additive penalties/bonuses)
-  scoring_adjustments:
-    phrase_boost: 0.1           # Boost for exact phrase matches
-    term_baseline: 0.0          # Baseline for term searches
-    fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
-    semantic_penalty: -0.02     # Minimal penalty for semantic searches
-    architectural_boost: 0.15   # Higher boost for architectural patterns
-    context_penalty: 0.0        # No penalty for context chunks in search
-
-  # Scoring Weights
-  code_chunk_weights:
-    phrase_match: 0.40
-    query_coverage: 0.25
-    exact_word: 0.20
-    term_frequency: 0.10
-    length_bonus: 0.05
-  
-  context_chunk_weights:
-    phrase_match: 0.50
-    query_coverage: 0.30
-    exact_word: 0.15
-    term_frequency: 0.05
-
-  frequency_normalization_factor: 10.0
-  length_bonus_query_threshold: 10
-  length_bonus_coverage_threshold: 0.8
 
 ask:
   # AI-optimized search configuration for broader context gathering
@@ -203,7 +207,7 @@ ask:
   fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
   min_results_for_fuzzy: 2           # Earlier fuzzy search activation
   term_min_length: 3                 # Minimum length for search terms
-  function_name_boost: 0.2          # Higher boost for function name matches
+  function_name_boost: 0.2           # Higher boost for function name matches
 
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
@@ -215,40 +219,13 @@ ask:
 
   # Called functions configuration for ask command
   include_called_functions: true     # Include functions called by primary results
-  max_called_functions: 10        # More called functions for richer context
+  max_called_functions: 10           # More called functions for richer context
   max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
-
-  # Search Type Scoring Adjustments (additive penalties/bonuses)
-  scoring_adjustments:
-    phrase_boost: 0.1               # Boost for exact phrase matches
-    term_baseline: 0.0              # Baseline for term searches
-    fuzzy_penalty: -0.05            # Small penalty for fuzzy searches
-    semantic_penalty: -0.02         # Minimal penalty for semantic searches
-    architectural_boost: 0.15       # Higher boost for architectural patterns
-    context_penalty: -0.05          # Penalty for context chunks
-
-  # Scoring Weights
-  code_chunk_weights:
-    phrase_match: 0.40
-    query_coverage: 0.25
-    exact_word: 0.20
-    term_frequency: 0.10
-    length_bonus: 0.05
-  
-  context_chunk_weights:
-    phrase_match: 0.50
-    query_coverage: 0.30
-    exact_word: 0.15
-    term_frequency: 0.05
-
-  frequency_normalization_factor: 10.0
-  length_bonus_query_threshold: 10
-  length_bonus_coverage_threshold: 0.8
 
 ai:
   model: "gemini-2.5-flash-lite"
   max_tokens: 2000
-  temperature: 0.01
+  temperature: 0.1
   thinking_budget: 0
 
 storage:
