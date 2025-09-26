@@ -1,6 +1,6 @@
 package indexer
 
-import "github.com/Cabritto-Corps/centipede/pkg/types"
+import "github.com/elxgy/centipede/pkg/types"
 
 type Indexer interface {
 	IndexChunks(chunks []types.Chunk) error

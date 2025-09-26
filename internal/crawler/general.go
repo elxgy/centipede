@@ -4,7 +4,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/pkg/types"
 	"github.com/google/uuid"
 )
 

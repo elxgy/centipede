@@ -13,7 +13,7 @@ Centipede is a Go-based intelligent code indexing and search tool that leverages
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/Cabritto-Corps/centipede.git
+git clone https://github.com/elxgy/centipede.git
 cd centipede
 ```
 

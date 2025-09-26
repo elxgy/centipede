@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/Cabritto-Corps/centipede/pkg/types"
+import "github.com/elxgy/centipede/pkg/types"
 
 type Storage interface {
 	StoreChunks(chunks []types.Chunk) error

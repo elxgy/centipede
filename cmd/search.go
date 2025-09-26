@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/Cabritto-Corps/centipede/internal/search"
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/internal/search"
+	"github.com/elxgy/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )

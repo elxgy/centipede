@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Cabritto-Corps/centipede/internal/config"
+	"github.com/elxgy/centipede/internal/config"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/genai"
 )

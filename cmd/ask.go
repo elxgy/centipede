@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Cabritto-Corps/centipede/internal/ai"
-	"github.com/Cabritto-Corps/centipede/internal/config"
-	"github.com/Cabritto-Corps/centipede/internal/indexer"
-	"github.com/Cabritto-Corps/centipede/internal/search"
-	"github.com/Cabritto-Corps/centipede/internal/storage"
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/internal/ai"
+	"github.com/elxgy/centipede/internal/config"
+	"github.com/elxgy/centipede/internal/indexer"
+	"github.com/elxgy/centipede/internal/search"
+	"github.com/elxgy/centipede/internal/storage"
+	"github.com/elxgy/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )

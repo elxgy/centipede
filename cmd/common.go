@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 
-	"github.com/Cabritto-Corps/centipede/internal/config"
-	"github.com/Cabritto-Corps/centipede/internal/indexer"
-	"github.com/Cabritto-Corps/centipede/internal/storage"
+	"github.com/elxgy/centipede/internal/config"
+	"github.com/elxgy/centipede/internal/indexer"
+	"github.com/elxgy/centipede/internal/storage"
 	"github.com/sirupsen/logrus"
 )
 

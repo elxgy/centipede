@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/Cabritto-Corps/centipede/internal/engine"
+	"github.com/elxgy/centipede/internal/engine"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )

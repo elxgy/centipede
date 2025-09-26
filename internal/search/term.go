@@ -1,9 +1,9 @@
 package search
 
 import (
-	"github.com/Cabritto-Corps/centipede/internal/indexer"
-	"github.com/Cabritto-Corps/centipede/internal/storage"
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/internal/indexer"
+	"github.com/elxgy/centipede/internal/storage"
+	"github.com/elxgy/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 )
 

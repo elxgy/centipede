@@ -3,7 +3,7 @@ package crawler
 import (
 	"path/filepath"
 
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/pkg/types"
 )
 
 type Parser interface {

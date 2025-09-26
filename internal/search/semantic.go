@@ -3,9 +3,9 @@ package search
 import (
 	"strings"
 
-	"github.com/Cabritto-Corps/centipede/internal/indexer"
-	"github.com/Cabritto-Corps/centipede/internal/storage"
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/internal/indexer"
+	"github.com/elxgy/centipede/internal/storage"
+	"github.com/elxgy/centipede/pkg/types"
 )
 
 func PerformSemanticSearch(idx indexer.Indexer, store storage.Storage, question string, cfg ScoringConfig, maxResults int, semanticExpansionLimit int, termMinLength int) ([]*SearchResult, error) {

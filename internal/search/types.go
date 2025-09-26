@@ -1,8 +1,8 @@
 package search
 
 import (
-	"github.com/Cabritto-Corps/centipede/internal/config"
-	"github.com/Cabritto-Corps/centipede/pkg/types"
+	"github.com/elxgy/centipede/internal/config"
+	"github.com/elxgy/centipede/pkg/types"
 )
 
 type SearchResult struct {

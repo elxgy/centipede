@@ -1,4 +1,4 @@
-module github.com/Cabritto-Corps/centipede
+module github.com/elxgy/centipede
 
 go 1.25.1
 
