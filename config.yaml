@@ -109,7 +109,7 @@ ask:
 
   # Semantic expansion for broader context discovery
   enable_semantic_expansion: true    # Enable semantic query expansion
-  semantic_expansion_limit: 6        # Max semantic queries per expansion
+  semantic_expansion_limit: 4       # Max semantic queries per expansion
 
   # Architectural search for overview questions  
   enable_architectural_search: true  # Enable architectural pattern detection
@@ -123,7 +123,7 @@ ask:
 ai:
   model: "gemini-2.5-flash-lite"
   max_tokens: 2000
-  temperature: 0.01
+  temperature: 0.0
   thinking_budget: 0
 
 storage:
