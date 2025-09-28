@@ -11,7 +11,7 @@ import (
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 )
 
-var syntaxStyle = chromastyles.Get("monokai")
+var syntaxStyle = chromastyles.Get("doom-one")
 
 func HighlightCode(code, language string) string {
 	if code == "" {
@@ -25,10 +25,10 @@ func HighlightCode(code, language string) string {
 	if lexer == nil {
 		lexer = lexers.Fallback
 	}
-	
+
 	lexer = chroma.Coalesce(lexer)
 
-	formatter := formatters.Get("terminal16m")
+	formatter := formatters.Get("terminal256")
 	if formatter == nil {
 		return code
 	}
@@ -98,7 +98,7 @@ func GetLanguageFromPath(filePath string) string {
 func FormatCodeWithLineNumbers(code, language string) string {
 	highlighted := HighlightCode(code, language)
 	lines := strings.Split(highlighted, "\n")
-	
+
 	var formatted strings.Builder
 	for i, line := range lines {
 		if i == len(lines)-1 && line == "" {
@@ -108,6 +108,6 @@ func FormatCodeWithLineNumbers(code, language string) string {
 		lineNum := HelpStyle.Render(strings.Repeat(" ", 4-len(lineNumStr)) + lineNumStr + " │ ")
 		formatted.WriteString(lineNum + line + "\n")
 	}
-	
+
 	return CodeStyle.Render(formatted.String())
 }
