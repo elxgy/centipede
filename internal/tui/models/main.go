@@ -1,39 +1,47 @@
 package models
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/elxgy/centipede/internal/ai"
-	"github.com/elxgy/centipede/internal/engine"
-	"github.com/elxgy/centipede/internal/search"
+	"github.com/elxgy/centipede/internal/app"
 	"github.com/elxgy/centipede/internal/tui/commands"
 	"github.com/elxgy/centipede/internal/tui/styles"
 )
 
 type MainModel struct {
-	input      *InputModel
-	search     *SearchModel
-	services   interface{}
-	width      int
-	height     int
-	status     string
-	showHelp   bool
-	quitting   bool
-	executing  bool
+	input     *InputModel
+	search    *SearchModel
+	app       *app.Application
+	width     int
+	height    int
+	status    string
+	showHelp  bool
+	quitting  bool
+	executing bool
 }
 
-func NewMainModel(services interface{}) *MainModel {
+type tickMsg time.Time
+
+type aiResultMsg struct {
+	response string
+	err      error
+}
+
+type indexResultMsg struct {
+	message string
+	err     error
+}
+
+func NewMainModel(application *app.Application) *MainModel {
 	return &MainModel{
 		input:     NewInputModel(),
 		search:    NewSearchModel(),
-		services:  services,
+		app:       application,
 		width:     80,
 		height:    24,
 		status:    "Ready",
@@ -57,18 +65,13 @@ func (m *MainModel) tick() tea.Cmd {
 	})
 }
 
-type tickMsg time.Time
-
 func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tickMsg:
-		if m.executing {
-			return m, m.tick()
-		}
-		return m, nil
-
+		cmds = append(cmds, m.tick())
+		
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
@@ -96,6 +99,7 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.executing {
 				return m.executeCommand()
 			}
+			return m, nil
 		case "esc":
 			if m.showHelp {
 				m.showHelp = false
@@ -109,21 +113,10 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
-	case executeResultMsg:
-		m.executing = false
-		m.status = "Ready"
-		if msg.err != nil {
-			m.search.SetError(msg.err.Error())
-		} else if msg.results != nil {
-			m.search.SetResults(msg.results)
-		} else {
-			m.search.SetError("No results received")
-		}
-		return m, nil
-
 	case aiResultMsg:
 		m.executing = false
 		m.status = "Ready"
+		m.search.SetLoading(false)
 		if msg.err != nil {
 			m.search.SetError(msg.err.Error())
 		} else {
@@ -134,20 +127,11 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case indexResultMsg:
 		m.executing = false
 		m.status = "Ready"
+		m.search.SetLoading(false)
 		if msg.err != nil {
 			m.search.SetError(msg.err.Error())
 		} else {
 			m.search.SetSuccess(msg.message)
-		}
-		return m, nil
-
-	case statusResultMsg:
-		m.executing = false
-		m.status = "Ready"
-		if msg.err != nil {
-			m.search.SetError(msg.err.Error())
-		} else {
-			m.search.SetStatus(msg.message)
 		}
 		return m, nil
 	}
@@ -198,8 +182,7 @@ func (m *MainModel) View() string {
 }
 
 func (m *MainModel) renderHeader() string {
-	title := styles.HeaderStyle.Render(styles.GetCentipedeTitle())
-	return title
+	return styles.HeaderStyle.Render(styles.GetCentipedeTitle())
 }
 
 func (m *MainModel) renderInputSection() string {
@@ -232,8 +215,7 @@ func (m *MainModel) renderResults() string {
 }
 
 func (m *MainModel) renderHelp() string {
-	helpText := `
-CENTIPEDE TUI HELP
+	helpText := `CENTIPEDE TUI HELP
 
 Available Commands:
   search <query>     - Search the codebase for functions and code
@@ -256,20 +238,22 @@ Keyboard Shortcuts:
 Examples:
   search handleLogin
   ask "What does the main function do?"
-  index
-`
-	
+  index`
+
 	return styles.HelpStyle.Render(helpText)
 }
 
 func (m *MainModel) renderStatusBar() string {
-	status := fmt.Sprintf("Status: %s", m.status)
-	if m.executing {
-		status += " | Executing..."
-	}
-	status += " | Press Ctrl+C to quit"
+	var statusBuilder strings.Builder
+	statusBuilder.WriteString("Status: ")
+	statusBuilder.WriteString(m.status)
 	
-	return styles.HelpStyle.Render(status)
+	if m.executing {
+		statusBuilder.WriteString(" | Executing...")
+	}
+	statusBuilder.WriteString(" | Press Ctrl+C to quit")
+	
+	return styles.HelpStyle.Render(statusBuilder.String())
 }
 
 func (m *MainModel) updateSizes() {
@@ -278,26 +262,29 @@ func (m *MainModel) updateSizes() {
 	
 	resultsWidth := m.width - 8
 	resultsHeight := m.height - 18
+	if resultsHeight < 10 {
+		resultsHeight = 10
+	}
 	m.search.SetSize(resultsWidth, resultsHeight)
 }
 
 func (m *MainModel) executeCommand() (tea.Model, tea.Cmd) {
-	cmdText := m.input.Value()
+	cmdText := strings.TrimSpace(m.input.Value())
 	if cmdText == "" {
 		return m, nil
 	}
 
-	// Clear the input after getting the command
+	m.input.AddToHistory(cmdText)
 	m.input.Clear()
 
 	cmd := commands.Parse(cmdText)
 	if cmd == nil {
-		m.search.SetError("Invalid command")
+		m.search.SetError("Invalid command format: " + cmdText)
 		return m, nil
 	}
 
 	if !commands.IsValid(cmd.Type) {
-		m.search.SetError("Unknown command: " + cmd.Type)
+		m.search.SetError("Unknown command: " + cmd.Type + ". Type 'help' for available commands.")
 		return m, nil
 	}
 
@@ -313,80 +300,14 @@ func (m *MainModel) executeCommand() (tea.Model, tea.Cmd) {
 		return m, nil
 	case commands.CmdSearch:
 		if len(cmd.Args) == 0 {
-			m.search.SetError("Search command requires a query")
+			m.search.SetError("Search command requires a query. Example: search handleLogin")
 			return m, nil
 		}
 		query := strings.Join(cmd.Args, " ")
-		
-		// Perform search synchronously for now to test functionality
-		indexer := m.getServiceField("Indexer")
-		store := m.getServiceField("Store")
-		config := m.getServiceField("Config")
-		
-		if indexer == nil || store == nil || config == nil {
-			m.search.SetError(fmt.Sprintf("Services not initialized: indexer=%v, store=%v, config=%v", 
-				indexer != nil, store != nil, config != nil))
-			return m, nil
-		}
-		
-		// Try to call search using reflection
-		configValue := reflect.ValueOf(config)
-		if configValue.Kind() == reflect.Ptr {
-			configValue = configValue.Elem()
-		}
-		
-		searchConfigField := configValue.FieldByName("Search")
-		scoringConfigField := configValue.FieldByName("Scoring")
-		
-		if !searchConfigField.IsValid() || !scoringConfigField.IsValid() {
-			m.search.SetError("Config fields not found")
-			return m, nil
-		}
-
-		searchConfig := searchConfigField.Interface()
-		scoringConfig := scoringConfigField.Interface()
-
-		// Call search function
-		searchFunc := reflect.ValueOf(search.PerformIntelligentSearch)
-		args := []reflect.Value{
-			reflect.ValueOf(indexer),
-			reflect.ValueOf(store),
-			reflect.ValueOf(query),
-			reflect.ValueOf(searchConfig),
-			reflect.ValueOf(scoringConfig),
-		}
-
-		results := searchFunc.Call(args)
-		if len(results) != 2 {
-			m.search.SetError("Unexpected search function return")
-			return m, nil
-		}
-
-		var err error
-		if !results[1].IsNil() {
-			err = results[1].Interface().(error)
-		}
-
-		if err != nil {
-			m.search.SetError("Search error: " + err.Error())
-			return m, nil
-		}
-
-		var searchResults []*search.SearchResult
-		if !results[0].IsNil() {
-			searchResults = results[0].Interface().([]*search.SearchResult)
-		}
-
-		if searchResults == nil || len(searchResults) == 0 {
-			m.search.SetError("No results found for query: " + query)
-			return m, nil
-		}
-
-		m.search.SetResults(searchResults)
-		return m, nil
+		return m.performSearch(query)
 	case commands.CmdAsk:
 		if len(cmd.Args) == 0 {
-			m.search.SetError("Ask command requires a question")
+			m.search.SetError("Ask command requires a question. Example: ask \"What does main function do?\"")
 			return m, nil
 		}
 		question := strings.Join(cmd.Args, " ")
@@ -394,229 +315,65 @@ func (m *MainModel) executeCommand() (tea.Model, tea.Cmd) {
 		m.status = "Asking AI..."
 		m.search.SetLoading(true)
 		return m, m.performAsk(question)
-		return m, nil
 	case commands.CmdIndex:
 		m.executing = true
 		m.status = "Indexing..."
 		m.search.SetLoading(true)
 		return m, m.performIndex()
 	case commands.CmdStatus:
-		m.search.SetStatus("CENTIPEDE STATUS\n\nServices initialized: " + fmt.Sprintf("%v", m.services != nil) + "\nLogging disabled for TUI mode\nTUI functioning properly")
+		status, err := m.app.IndexService().GetStatus()
+		if err != nil {
+			m.search.SetError("Failed to get status: " + err.Error())
+		} else {
+			var statusBuilder strings.Builder
+			statusBuilder.WriteString("CENTIPEDE STATUS\n\n")
+			statusBuilder.WriteString(status)
+			statusBuilder.WriteString("\nTUI functioning properly")
+			m.search.SetStatus(statusBuilder.String())
+		}
 		return m, nil
 	}
 
 	return m, nil
 }
 
-type executeResultMsg struct {
-	results []*search.SearchResult
-	err     error
-}
-
-type aiResultMsg struct {
-	response string
-	err      error
-}
-
-type indexResultMsg struct {
-	message string
-	err     error
-}
-
-type statusResultMsg struct {
-	message string
-	err     error
-}
-
-func (m *MainModel) getServiceField(fieldName string) interface{} {
-	if m.services == nil {
-		return nil
+func (m *MainModel) performSearch(query string) (tea.Model, tea.Cmd) {
+	if m.app == nil {
+		m.search.SetError("Application not properly initialized")
+		return m, nil
 	}
-	
-	servicesValue := reflect.ValueOf(m.services)
-	if servicesValue.Kind() == reflect.Ptr {
-		servicesValue = servicesValue.Elem()
+
+	results, err := m.app.SearchService().Search(query)
+	if err != nil {
+		m.search.SetError(err.Error())
+		return m, nil
 	}
-	
-	field := servicesValue.FieldByName(fieldName)
-	if !field.IsValid() || field.IsNil() {
-		return nil
+
+	if len(results) == 0 {
+		m.search.SetError("No results found for query: '" + query + "'")
+		return m, nil
 	}
-	
-	return field.Interface()
+
+	m.search.SetResults(results)
+	return m, nil
 }
-
-func (m *MainModel) performSearch(query string) tea.Cmd {
-	return func() tea.Msg {
-		indexer := m.getServiceField("Indexer")
-		store := m.getServiceField("Store")
-		config := m.getServiceField("Config")
-		
-		if indexer == nil || store == nil || config == nil {
-			return executeResultMsg{
-				results: nil,
-				err:     fmt.Errorf("services not properly initialized: indexer=%v, store=%v, config=%v", 
-					indexer != nil, store != nil, config != nil),
-			}
-		}
-		
-		// Get the Search and Scoring configs from the Config
-		configValue := reflect.ValueOf(config)
-		if configValue.Kind() == reflect.Ptr {
-			configValue = configValue.Elem()
-		}
-		
-		searchConfigField := configValue.FieldByName("Search")
-		scoringConfigField := configValue.FieldByName("Scoring")
-		
-		if !searchConfigField.IsValid() || !scoringConfigField.IsValid() {
-			return executeResultMsg{
-				results: nil,
-				err:     fmt.Errorf("config fields not found"),
-			}
-		}
-
-		searchConfig := searchConfigField.Interface()
-		scoringConfig := scoringConfigField.Interface()
-
-		// Call the search function using reflection
-		searchFunc := reflect.ValueOf(search.PerformIntelligentSearch)
-		args := []reflect.Value{
-			reflect.ValueOf(indexer),
-			reflect.ValueOf(store),
-			reflect.ValueOf(query),
-			reflect.ValueOf(searchConfig),
-			reflect.ValueOf(scoringConfig),
-		}
-
-		results := searchFunc.Call(args)
-		if len(results) != 2 {
-			return executeResultMsg{
-				results: nil,
-				err:     fmt.Errorf("unexpected search function return"),
-			}
-		}
-
-		var err error
-		if !results[1].IsNil() {
-			err = results[1].Interface().(error)
-		}
-
-		var searchResults []*search.SearchResult
-		if !results[0].IsNil() {
-			searchResults = results[0].Interface().([]*search.SearchResult)
-		}
-
-		return executeResultMsg{
-			results: searchResults,
-			err:     err,
-		}
-	}
-}
-
 
 func (m *MainModel) performAsk(question string) tea.Cmd {
 	return func() tea.Msg {
-		indexer := m.getServiceField("Indexer")
-		store := m.getServiceField("Store")
-		config := m.getServiceField("Config")
-		
-		if indexer == nil || store == nil || config == nil {
+		if m.app == nil {
 			return aiResultMsg{
 				response: "",
-				err:      fmt.Errorf("services not properly initialized"),
+				err:      fmt.Errorf("application not properly initialized"),
 			}
 		}
 
-		// Get the Ask and Scoring configs
-		configValue := reflect.ValueOf(config)
-		if configValue.Kind() == reflect.Ptr {
-			configValue = configValue.Elem()
-		}
-		
-		askConfigField := configValue.FieldByName("Ask")
-		scoringConfigField := configValue.FieldByName("Scoring")
-		aiConfigField := configValue.FieldByName("AI")
-		
-		if !askConfigField.IsValid() || !scoringConfigField.IsValid() || !aiConfigField.IsValid() {
-			return aiResultMsg{
-				response: "",
-				err:      fmt.Errorf("config fields not found"),
-			}
-		}
-
-		askConfig := askConfigField.Interface()
-		scoringConfig := scoringConfigField.Interface()
-		aiConfig := aiConfigField.Interface()
-
-		// Call the ask search function
-		askSearchFunc := reflect.ValueOf(search.PerformAskSearch)
-		searchArgs := []reflect.Value{
-			reflect.ValueOf(indexer),
-			reflect.ValueOf(store),
-			reflect.ValueOf(question),
-			reflect.ValueOf(askConfig),
-			reflect.ValueOf(scoringConfig),
-		}
-
-		searchResults := askSearchFunc.Call(searchArgs)
-		if len(searchResults) != 2 || !searchResults[1].IsNil() {
-			var err error
-			if len(searchResults) > 1 && !searchResults[1].IsNil() {
-				err = searchResults[1].Interface().(error)
-			}
-			return aiResultMsg{
-				response: "",
-				err:      fmt.Errorf("failed to find relevant context: %w", err),
-			}
-		}
-
-		results := searchResults[0].Interface().([]*search.SearchResult)
-		prompt := m.buildPrompt(question, results)
-		
-		ctx := context.Background()
-		geminiFunc := reflect.ValueOf(ai.CreateGeminiClient)
-		geminiArgs := []reflect.Value{
-			reflect.ValueOf(ctx),
-			reflect.ValueOf(aiConfig),
-		}
-		
-		geminiResults := geminiFunc.Call(geminiArgs)
-		if len(geminiResults) != 2 || !geminiResults[1].IsNil() {
-			var err error
-			if len(geminiResults) > 1 && !geminiResults[1].IsNil() {
-				err = geminiResults[1].Interface().(error)
-			}
-			return aiResultMsg{
-				response: "",
-				err:      fmt.Errorf("failed to create AI client: %w", err),
-			}
-		}
-
-		gemini := geminiResults[0].Interface()
-		
-		// Call GenerateContent method on the gemini client
-		geminiValue := reflect.ValueOf(gemini)
-		generateMethod := geminiValue.MethodByName("GenerateContent")
-		
-		contentArgs := []reflect.Value{
-			reflect.ValueOf(ctx),
-			reflect.ValueOf(prompt),
-		}
-		
-		contentResults := generateMethod.Call(contentArgs)
-		if len(contentResults) != 2 || !contentResults[1].IsNil() {
-			var err error
-			if len(contentResults) > 1 && !contentResults[1].IsNil() {
-				err = contentResults[1].Interface().(error)
-			}
+		answer, err := m.app.SearchService().Ask(question)
+		if err != nil {
 			return aiResultMsg{
 				response: "",
 				err:      fmt.Errorf("failed to get AI response: %w", err),
 			}
 		}
-
-		answer := contentResults[0].Interface().(string)
 
 		return aiResultMsg{
 			response: answer,
@@ -627,14 +384,10 @@ func (m *MainModel) performAsk(question string) tea.Cmd {
 
 func (m *MainModel) performIndex() tea.Cmd {
 	return func() tea.Msg {
-		config := m.getServiceField("Config")
-		store := m.getServiceField("Store") 
-		indexer := m.getServiceField("Indexer")
-		
-		if config == nil || store == nil || indexer == nil {
+		if m.app == nil {
 			return indexResultMsg{
 				message: "",
-				err:     fmt.Errorf("services not properly initialized"),
+				err:     fmt.Errorf("application not properly initialized"),
 			}
 		}
 
@@ -647,36 +400,8 @@ func (m *MainModel) performIndex() tea.Cmd {
 			}
 		}
 
-		// Call engine.CreateIndexerEngine using reflection
-		engineFunc := reflect.ValueOf(engine.CreateIndexerEngine)
-		engineArgs := []reflect.Value{
-			reflect.ValueOf(config),
-			reflect.ValueOf(store),
-			reflect.ValueOf(indexer),
-		}
-		
-		engineResults := engineFunc.Call(engineArgs)
-		if len(engineResults) != 1 {
-			return indexResultMsg{
-				message: "",
-				err:     fmt.Errorf("failed to create indexer engine"),
-			}
-		}
-
-		indexerEngine := engineResults[0].Interface()
-		
-		// Call Run method on the engine
-		engineValue := reflect.ValueOf(indexerEngine)
-		runMethod := engineValue.MethodByName("Run")
-		
-		runArgs := []reflect.Value{reflect.ValueOf(absPath)}
-		runResults := runMethod.Call(runArgs)
-		
-		if len(runResults) != 1 || !runResults[0].IsNil() {
-			var err error
-			if len(runResults) > 0 && !runResults[0].IsNil() {
-				err = runResults[0].Interface().(error)
-			}
+		err = m.app.IndexService().IndexDirectory(absPath)
+		if err != nil {
 			return indexResultMsg{
 				message: "",
 				err:     fmt.Errorf("indexing failed: %w", err),
@@ -688,32 +413,4 @@ func (m *MainModel) performIndex() tea.Cmd {
 			err:     nil,
 		}
 	}
-}
-
-func (m *MainModel) performStatus() tea.Cmd {
-	return func() tea.Msg {
-		return statusResultMsg{
-			message: "CENTIPEDE STATUS\n\nTest status - services available: " + fmt.Sprintf("%v", m.services != nil),
-			err:     nil,
-		}
-	}
-}
-
-func (m *MainModel) buildPrompt(question string, results []*search.SearchResult) string {
-	if len(results) == 0 {
-		return fmt.Sprintf("Question: %s\n\nNo relevant code found in the codebase.", question)
-	}
-
-	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
-	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
-
-	for i, result := range results {
-		sb.WriteString(fmt.Sprintf("### Result %d (Score: %.2f):\n", i+1, result.Score))
-		sb.WriteString(fmt.Sprintf("**File:** %s\n", result.Chunk.GetFilePath()))
-		sb.WriteString(fmt.Sprintf("**Content:**\n```\n%s\n```\n\n", result.Chunk.GetContent()))
-	}
-
-	sb.WriteString("Based on the above code snippets, please provide a comprehensive answer to the question.")
-	return sb.String()
 }

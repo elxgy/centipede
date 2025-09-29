@@ -21,10 +21,10 @@ func NewInputModel() *InputModel {
 	ti.Width = 50
 
 	return &InputModel{
-		input: ti,
-		history: []string{},
-		historyIndex: -1,
-		suggestions: []string{},
+		input:           ti,
+		history:         make([]string, 0, 10),
+		historyIndex:    -1,
+		suggestions:     make([]string, 0, 6),
 		showSuggestions: false,
 	}
 }
@@ -61,13 +61,7 @@ func (m *InputModel) Update(msg tea.Msg) (*InputModel, tea.Cmd) {
 			}
 			return m, nil
 		case "enter":
-			value := m.input.Value()
-			if value != "" {
-				m.history = append(m.history, value)
-				m.historyIndex = -1
-				m.input.SetValue("")
-			}
-			return m, nil
+			break
 		case "esc":
 			m.input.SetValue("")
 			m.historyIndex = -1
@@ -115,4 +109,11 @@ func (m *InputModel) ShowSuggestions() bool {
 func (m *InputModel) Clear() {
 	m.input.SetValue("")
 	m.historyIndex = -1
+}
+
+func (m *InputModel) AddToHistory(value string) {
+	if value != "" {
+		m.history = append(m.history, value)
+		m.historyIndex = -1
+	}
 }

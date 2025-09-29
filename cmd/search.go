@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/elxgy/centipede/internal/search"
 	"github.com/elxgy/centipede/pkg/types"
-	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -18,25 +16,21 @@ var searchCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		query := args[0]
-		logrus.Infof("Searching for: '%s'", query)
 
-		services, err := InitializeServices()
+		app, err := InitializeApplication()
 		if err != nil {
 			return err
 		}
-		defer services.Close()
+		defer app.Close()
 
-		results, err := search.PerformIntelligentSearch(services.Indexer, services.Store, query, services.Config.Search, services.Config.Scoring)
+		results, err := app.SearchService().Search(query)
 		if err != nil {
-			return fmt.Errorf("failed to perform search: %w", err)
+			return err
 		}
 
 		if len(results) == 0 {
-			logrus.Info("No results found.")
 			return nil
 		}
-
-		logrus.Infof("Found %d matching results. Fetching details...", len(results))
 
 		for _, result := range results {
 			fmt.Printf("--------------------------------------------------\n")

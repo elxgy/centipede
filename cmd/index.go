@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/elxgy/centipede/internal/engine"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -28,17 +27,15 @@ since the last run. If no path is provided, the current directory is used.`,
 			return fmt.Errorf("could not determine absolute path for: %s", rootPath)
 		}
 
-		services, err := InitializeServices()
+		app, err := InitializeApplication()
 		if err != nil {
 			return err
 		}
-		defer services.Close()
-
-		indexerEngine := engine.CreateIndexerEngine(services.Config, services.Store, services.Indexer)
+		defer app.Close()
 
 		logrus.Infof("Starting incremental indexing for directory: %s", absPath)
 
-		return indexerEngine.Run(absPath)
+		return app.IndexService().IndexDirectory(absPath)
 	},
 }
 

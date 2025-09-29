@@ -53,6 +53,7 @@ var (
 
 	CodeStyle = lipgloss.NewStyle().
 		Background(DarkGrey).
+		Foreground(LightGrey).
 		Padding(1)
 
 	HelpStyle = lipgloss.NewStyle().

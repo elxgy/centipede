@@ -45,37 +45,38 @@ func Parse(input string) *Command {
 	}
 }
 
-func IsValid(cmdType string) bool {
-	validCommands := []string{
-		CmdSearch, CmdAsk, CmdIndex, CmdHelp, CmdStatus, CmdQuit, CmdQ,
-	}
+var validCommands = map[string]bool{
+	CmdSearch: true,
+	CmdAsk:    true,
+	CmdIndex:  true,
+	CmdHelp:   true,
+	CmdStatus: true,
+	CmdQuit:   true,
+	CmdQ:      true,
+}
 
-	for _, valid := range validCommands {
-		if cmdType == valid {
-			return true
-		}
-	}
-	return false
+func IsValid(cmdType string) bool {
+	return validCommands[cmdType]
+}
+
+var allCommandSuggestions = []string{
+	"search <query>",
+	"ask <question>",
+	"index",
+	"help",
+	"status",
+	"quit",
 }
 
 func GetSuggestions(partial string) []string {
-	allCommands := []string{
-		"search <query>",
-		"ask <question>",
-		"index",
-		"help",
-		"status",
-		"quit",
-	}
-
 	if partial == "" {
-		return allCommands
+		return allCommandSuggestions
 	}
 
-	var suggestions []string
 	partial = strings.ToLower(partial)
+	suggestions := make([]string, 0, len(allCommandSuggestions))
 	
-	for _, cmd := range allCommands {
+	for _, cmd := range allCommandSuggestions {
 		if strings.HasPrefix(strings.ToLower(cmd), partial) {
 			suggestions = append(suggestions, cmd)
 		}

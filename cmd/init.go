@@ -2,23 +2,18 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/elxgy/centipede/internal/app"
 	"github.com/elxgy/centipede/internal/tui"
-	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
-func InitializeServicesForTUI() (*AppServices, error) {
-	// Disable logging output for TUI mode to prevent UI interference
-	logrus.SetOutput(io.Discard)
-	logrus.SetLevel(logrus.PanicLevel)
-	
-	return InitializeServices()
+func InitializeServicesForTUI() (*app.Application, error) {
+	return InitializeApplicationForTUI()
 }
 
 func cleanTerminal() {

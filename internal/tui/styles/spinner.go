@@ -6,14 +6,18 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+var (
+	spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	spinnerStyle  = lipgloss.NewStyle().Foreground(Yellow) // Pre-create style
+)
 
 func GetSpinnerFrame() string {
-	frame := int(time.Now().UnixNano()/100000000) % len(spinnerFrames)
+	// Use a faster update rate for smoother animation
+	frame := int(time.Now().UnixNano()/50000000) % len(spinnerFrames)
 	return spinnerFrames[frame]
 }
 
 func RenderLoadingWithSpinner(message string) string {
-	spinner := lipgloss.NewStyle().Foreground(Yellow).Render(GetSpinnerFrame())
+	spinner := spinnerStyle.Render(GetSpinnerFrame())
 	return lipgloss.JoinHorizontal(lipgloss.Left, spinner, " ", message)
 }

@@ -9,11 +9,13 @@ import (
 	"github.com/alecthomas/chroma/v2/formatters"
 	"github.com/alecthomas/chroma/v2/lexers"
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/elxgy/centipede/internal/crawler"
 )
 
 var syntaxStyle = chromastyles.Get("doom-one")
 
-func HighlightCode(code, language string) string {
+func HighlightCodeWithWidth(code, language string, width int) string {
 	if code == "" {
 		return ""
 	}
@@ -44,7 +46,35 @@ func HighlightCode(code, language string) string {
 		return code
 	}
 
-	return buf.String()
+	highlighted := buf.String()
+	lines := strings.Split(highlighted, "\n")
+	var result strings.Builder
+	
+	for i, line := range lines {
+		if i == len(lines)-1 && line == "" {
+			break
+		}
+		// Ensure every line has the background color, even empty ones
+		if strings.TrimSpace(line) == "" {
+			line = " " 
+		}
+		// Apply background and consistent width to all lines
+		styledLine := lipgloss.NewStyle().
+			Background(DarkGrey).
+			Foreground(LightGrey).
+			Width(width).
+			Render(line)
+		result.WriteString(styledLine)
+		if i < len(lines)-1 {
+			result.WriteString("\n")
+		}
+	}
+	
+	return result.String()
+}
+
+func HighlightCode(code, language string) string {
+	return HighlightCodeWithWidth(code, language, 80)
 }
 
 func GetLanguageFromPath(filePath string) string {
@@ -52,51 +82,17 @@ func GetLanguageFromPath(filePath string) string {
 	if dotIndex := strings.LastIndex(filePath, "."); dotIndex != -1 {
 		ext = filePath[dotIndex:]
 	}
-
-	switch ext {
-	case ".go":
-		return "go"
-	case ".py":
-		return "python"
-	case ".js":
-		return "javascript"
-	case ".ts":
-		return "typescript"
-	case ".java":
-		return "java"
-	case ".c":
-		return "c"
-	case ".cpp", ".cc", ".cxx":
-		return "cpp"
-	case ".rs":
-		return "rust"
-	case ".rb":
-		return "ruby"
-	case ".php":
-		return "php"
-	case ".html":
-		return "html"
-	case ".css":
-		return "css"
-	case ".json":
-		return "json"
-	case ".yaml", ".yml":
-		return "yaml"
-	case ".xml":
-		return "xml"
-	case ".sh":
-		return "bash"
-	case ".sql":
-		return "sql"
-	case ".md":
-		return "markdown"
-	default:
+	
+	// Use the centralized language detection from crawler package
+	lang, ok := crawler.GetLanguageFromExtension(ext)
+	if !ok {
 		return ""
 	}
+	return lang
 }
 
-func FormatCodeWithLineNumbers(code, language string) string {
-	highlighted := HighlightCode(code, language)
+func FormatCodeWithLineNumbersAndWidth(code, language string, width int) string {
+	highlighted := HighlightCodeWithWidth(code, language, width-10) // Account for line numbers
 	lines := strings.Split(highlighted, "\n")
 
 	var formatted strings.Builder
@@ -106,8 +102,63 @@ func FormatCodeWithLineNumbers(code, language string) string {
 		}
 		lineNumStr := strconv.Itoa(i + 1)
 		lineNum := HelpStyle.Render(strings.Repeat(" ", 4-len(lineNumStr)) + lineNumStr + " │ ")
+		
+		// Ensure line has consistent background even if empty
+		if strings.TrimSpace(line) == "" {
+			line = lipgloss.NewStyle().
+				Background(DarkGrey).
+				Foreground(LightGrey).
+				Width(width-10).
+				Render(" ")
+		}
+		
 		formatted.WriteString(lineNum + line + "\n")
 	}
 
-	return CodeStyle.Render(formatted.String())
+	return CodeStyle.Width(width).Render(formatted.String())
+}
+
+func FormatCodeWithLineNumbers(code, language string) string {
+	return FormatCodeWithLineNumbersAndWidth(code, language, 80)
+}
+
+func WrapText(text string, width int) string {
+	if width <= 0 {
+		return text
+	}
+	
+	lines := strings.Split(text, "\n")
+	var wrappedLines []string
+	
+	for _, line := range lines {
+		if len(line) <= width {
+			wrappedLines = append(wrappedLines, line)
+			continue
+		}
+		
+		words := strings.Fields(line)
+		if len(words) == 0 {
+			wrappedLines = append(wrappedLines, line)
+			continue
+		}
+		
+		var currentLine strings.Builder
+		for _, word := range words {
+			if currentLine.Len() > 0 && currentLine.Len()+1+len(word) > width {
+				wrappedLines = append(wrappedLines, currentLine.String())
+				currentLine.Reset()
+			}
+			
+			if currentLine.Len() > 0 {
+				currentLine.WriteString(" ")
+			}
+			currentLine.WriteString(word)
+		}
+		
+		if currentLine.Len() > 0 {
+			wrappedLines = append(wrappedLines, currentLine.String())
+		}
+	}
+	
+	return strings.Join(wrappedLines, "\n")
 }

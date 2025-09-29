@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/viewport"
@@ -27,14 +28,14 @@ func NewSearchModel() *SearchModel {
 	vp.Style = styles.ResultsPanelStyle
 
 	return &SearchModel{
-		results: []*search.SearchResult{},
-		viewport: vp,
-		loading: false,
-		error: "",
-		aiResponse: "",
+		results:        make([]*search.SearchResult, 0),
+		viewport:       vp,
+		loading:        false,
+		error:          "",
+		aiResponse:     "",
 		successMessage: "",
-		statusMessage: "",
-		contentType: "empty",
+		statusMessage:  "",
+		contentType:    "empty",
 	}
 }
 
@@ -50,29 +51,39 @@ func (m *SearchModel) Update(msg tea.Msg) (*SearchModel, tea.Cmd) {
 
 func (m *SearchModel) View() string {
 	if m.loading {
-		return styles.RenderLoadingWithSpinner("Loading...")
+		loadingMsg := styles.RenderLoadingWithSpinner("Loading...")
+		m.viewport.SetContent(loadingMsg)
+		return m.viewport.View()
 	}
 
 	if m.error != "" {
-		return styles.ErrorStyle.Render("Error: " + m.error)
+		errorMsg := styles.ErrorStyle.Render("Error: " + m.error)
+		m.viewport.SetContent(errorMsg)
+		return m.viewport.View()
 	}
 
 	if m.successMessage != "" {
-		return styles.SuccessStyle.Render(m.successMessage)
+		successMsg := styles.SuccessStyle.Render(m.successMessage)
+		m.viewport.SetContent(successMsg)
+		return m.viewport.View()
 	}
 
 	if m.statusMessage != "" {
-		return styles.HelpStyle.Render(m.statusMessage)
+		statusMsg := styles.HelpStyle.Render(m.statusMessage)
+		m.viewport.SetContent(statusMsg)
+		return m.viewport.View()
 	}
 
 	if m.aiResponse != "" {
 		return m.viewport.View()
 	}
 
-	if len(m.results) == 0 {
-		return styles.HelpStyle.Render("No results to display. Try searching for something!")
+	if m.contentType == "search" && len(m.results) > 0 {
+		return m.viewport.View()
 	}
 
+	defaultMsg := styles.HelpStyle.Render("No results to display. Try searching for something!")
+	m.viewport.SetContent(defaultMsg)
 	return m.viewport.View()
 }
 
@@ -98,7 +109,8 @@ func (m *SearchModel) SetAIResponse(response string) {
 	m.statusMessage = ""
 	m.contentType = "ai"
 	
-	m.viewport.SetContent(response)
+	wrappedResponse := styles.WrapText(response, m.viewport.Width-4)
+	m.viewport.SetContent(wrappedResponse)
 }
 
 func (m *SearchModel) SetSuccess(message string) {
@@ -128,6 +140,7 @@ func (m *SearchModel) SetLoading(loading bool) {
 		m.aiResponse = ""
 		m.successMessage = ""
 		m.statusMessage = ""
+		m.contentType = "loading"
 	}
 }
 
@@ -137,11 +150,25 @@ func (m *SearchModel) SetError(err string) {
 	m.aiResponse = ""
 	m.successMessage = ""
 	m.statusMessage = ""
+	m.contentType = "error"
 }
 
 func (m *SearchModel) SetSize(width, height int) {
 	m.viewport.Width = width
 	m.viewport.Height = height
+	
+	switch m.contentType {
+	case "ai":
+		if m.aiResponse != "" {
+			wrappedResponse := styles.WrapText(m.aiResponse, width-4)
+			m.viewport.SetContent(wrappedResponse)
+		}
+	case "search":
+		if len(m.results) > 0 {
+			content := m.formatResults(m.results)
+			m.viewport.SetContent(content)
+		}
+	}
 }
 
 func (m *SearchModel) formatResults(results []*search.SearchResult) string {
@@ -150,46 +177,47 @@ func (m *SearchModel) formatResults(results []*search.SearchResult) string {
 	}
 
 	var content strings.Builder
+	content.Grow(len(results) * 512)
+	
+	codeWidth := m.viewport.Width - 4
+	if codeWidth < 40 {
+		codeWidth = 40
+	}
 	
 	for i, result := range results {
 		if i > 0 {
-			content.WriteString("\n" + strings.Repeat("─", 80) + "\n\n")
+			content.WriteString("\n\n")
 		}
-
-		relevanceBar := m.formatRelevanceBar(result.Score)
-		content.WriteString(fmt.Sprintf("Relevance: %.2f %s\n", result.Score, relevanceBar))
+		
+		content.WriteString("--------------------------------------------------\n")
+		content.WriteString("Relevance: ")
+		relevanceStr := strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", result.Score), "0"), ".")
+		content.WriteString(relevanceStr)
+		content.WriteString("\n")
 
 		switch chunk := result.Chunk.(type) {
 		case *types.CodeChunk:
-			content.WriteString(fmt.Sprintf("File: %s\n", chunk.FilePath))
-			content.WriteString(fmt.Sprintf("Function: %s\n", chunk.FuncName))
-			content.WriteString(fmt.Sprintf("Lines: %d-%d\n", chunk.StartLine, chunk.EndLine))
-			content.WriteString("\n")
-			content.WriteString(m.formatCode(chunk.Content, chunk.FilePath))
+			content.WriteString("File: ")
+			content.WriteString(chunk.FilePath)
+			content.WriteString("\nFunction: ")
+			content.WriteString(chunk.FuncName)
+			content.WriteString("\nLines: ")
+			content.WriteString(strconv.Itoa(chunk.StartLine))
+			content.WriteString("-")
+			content.WriteString(strconv.Itoa(chunk.EndLine))
+			content.WriteString("\n--------------------------------------------------\n")
+			styledCode := styles.FormatCodeWithLineNumbersAndWidth(chunk.Content, styles.GetLanguageFromPath(chunk.FilePath), codeWidth)
+			content.WriteString(styledCode)
 		case *types.ContextChunk:
-			content.WriteString(fmt.Sprintf("File: %s\n", chunk.FilePath))
-			content.WriteString("Type: File Context\n")
-			content.WriteString("\n")
-			content.WriteString(m.formatCode(chunk.Content, chunk.FilePath))
+			content.WriteString("File: ")
+			content.WriteString(chunk.FilePath)
+			content.WriteString("\nType: File Context\n--------------------------------------------------\n")
+			styledCode := styles.FormatCodeWithLineNumbersAndWidth(chunk.Content, styles.GetLanguageFromPath(chunk.FilePath), codeWidth)
+			content.WriteString(styledCode)
 		}
-		content.WriteString("\n")
 	}
 
 	return content.String()
 }
 
-func (m *SearchModel) formatRelevanceBar(score float64) string {
-	width := 20
-	filled := int(score * float64(width))
-	if filled > width {
-		filled = width
-	}
 
-	bar := strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
-	return styles.PromptStyle.Render("[" + bar + "]")
-}
-
-func (m *SearchModel) formatCode(code string, filePath string) string {
-	language := styles.GetLanguageFromPath(filePath)
-	return styles.FormatCodeWithLineNumbers(code, language)
-}
