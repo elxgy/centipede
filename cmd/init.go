@@ -52,7 +52,7 @@ var initCmd = &cobra.Command{
 
 		_, err = program.Run()
 		cleanTerminal()
-		
+
 		if err != nil {
 			return fmt.Errorf("failed to run TUI: %w", err)
 		}

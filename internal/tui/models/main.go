@@ -268,13 +268,13 @@ Examples:
 
 func (m *MainModel) renderStatusBar() string {
 	parts := []string{"Status: " + m.status}
-	
+
 	if m.executing {
 		parts = append(parts, "Executing...")
 	}
-	
+
 	parts = append(parts, "Press Ctrl+C to quit")
-	
+
 	return styles.HelpStyle.Render(strings.Join(parts, " | "))
 }
 

@@ -39,13 +39,13 @@ func (f *ResultFormatter) FormatSearchResults(results []*search.SearchResult) st
 	for i, result := range results {
 		if f.format == FormatMarkdown {
 			output.WriteString(fmt.Sprintf("### Result %d (Score: %.2f):\n", i+1, result.Score))
-			
+
 			if result.AttachedContext != nil {
 				if ctxChunk, ok := result.AttachedContext.(*types.ContextChunk); ok {
 					output.WriteString("**File Context:** ")
 					output.WriteString(ctxChunk.FilePath)
 					output.WriteString("\n")
-					
+
 					if len(ctxChunk.Imports) > 0 {
 						output.WriteString("**Imports:** `[")
 						output.WriteString(strings.Join(ctxChunk.Imports, ", "))
@@ -55,7 +55,7 @@ func (f *ResultFormatter) FormatSearchResults(results []*search.SearchResult) st
 				}
 			}
 		}
-		
+
 		f.formatSingleResult(&output, result)
 		output.WriteString("\n")
 	}
@@ -81,16 +81,16 @@ func (f *ResultFormatter) formatConsoleResult(output *strings.Builder, result *s
 		output.WriteString(fmt.Sprintf("File: %s\n", chunk.FilePath))
 		output.WriteString(fmt.Sprintf("Function: %s\n", chunk.FuncName))
 		output.WriteString(fmt.Sprintf("Lines: %d-%d\n", chunk.StartLine, chunk.EndLine))
-		
+
 		if f.withContext && result.AttachedContext != nil {
 			if ctx, ok := result.AttachedContext.(*types.ContextChunk); ok {
 				output.WriteString(fmt.Sprintf("Context Imports: %s\n", ctx.Imports))
 			}
 		}
-		
+
 		output.WriteString("--------------------------------------------------\n")
 		output.WriteString(chunk.Content)
-		
+
 	case *types.ContextChunk:
 		output.WriteString(fmt.Sprintf("File: %s\n", chunk.FilePath))
 		output.WriteString("Type: File Context\n")
@@ -108,7 +108,7 @@ func (f *ResultFormatter) formatMarkdownResult(output *strings.Builder, result *
 		output.WriteString("```" + chunk.Language + "\n")
 		output.WriteString(chunk.Content)
 		output.WriteString("\n```\n\n")
-		
+
 	case *types.ContextChunk:
 		output.WriteString(fmt.Sprintf("**File:** %s\n\n", chunk.FilePath))
 		output.WriteString("```" + chunk.Language + "\n")

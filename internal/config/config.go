@@ -55,23 +55,23 @@ type ScoringConfig struct {
 }
 
 type SearchConfig struct {
-	MaxResults                 int     `mapstructure:"max_results"`
-	IncludeLocations          bool    `mapstructure:"include_locations"`
-	PhraseSearchThreshold     float64 `mapstructure:"phrase_search_threshold"`
-	TermSearchThreshold       float64 `mapstructure:"term_search_threshold"`
-	FuzzySearchThreshold      float64 `mapstructure:"fuzzy_search_threshold"`
-	FunctionNameBoost         float64 `mapstructure:"function_name_boost"`
-	TermMinLength             int     `mapstructure:"term_min_length"`
-	MinResultsForFuzzy        int     `mapstructure:"min_results_for_fuzzy"`
-	MaxFinalResults           int     `mapstructure:"max_final_results"`
-	MinScoreThreshold         float64 `mapstructure:"min_score_threshold"`
-	IncludeCalledFunctions    bool    `mapstructure:"include_called_functions"`
-	MaxCalledFunctions        int     `mapstructure:"max_called_functions"`
-	MaxTotalContextChunks     int     `mapstructure:"max_total_context_chunks"`
+	MaxResults             int     `mapstructure:"max_results"`
+	IncludeLocations       bool    `mapstructure:"include_locations"`
+	PhraseSearchThreshold  float64 `mapstructure:"phrase_search_threshold"`
+	TermSearchThreshold    float64 `mapstructure:"term_search_threshold"`
+	FuzzySearchThreshold   float64 `mapstructure:"fuzzy_search_threshold"`
+	FunctionNameBoost      float64 `mapstructure:"function_name_boost"`
+	TermMinLength          int     `mapstructure:"term_min_length"`
+	MinResultsForFuzzy     int     `mapstructure:"min_results_for_fuzzy"`
+	MaxFinalResults        int     `mapstructure:"max_final_results"`
+	MinScoreThreshold      float64 `mapstructure:"min_score_threshold"`
+	IncludeCalledFunctions bool    `mapstructure:"include_called_functions"`
+	MaxCalledFunctions     int     `mapstructure:"max_called_functions"`
+	MaxTotalContextChunks  int     `mapstructure:"max_total_context_chunks"`
 }
 
 type AskConfig struct {
-	MaxResults                int     `mapstructure:"max_results"`
+	MaxResults            int     `mapstructure:"max_results"`
 	MaxFinalResults       int     `mapstructure:"max_final_results"`
 	MaxContextChunks      int     `mapstructure:"max_context_chunks"`
 	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`

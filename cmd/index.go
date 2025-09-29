@@ -23,7 +23,7 @@ since the last run. If no path is provided, the current directory is used.`,
 
 		absPath, err := filepath.Abs(rootPath)
 		if err != nil {
-			return errors.NewWithMessage(errors.ErrorFileAccess, 
+			return errors.NewWithMessage(errors.ErrorFileAccess,
 				fmt.Sprintf("could not determine absolute path for: %s", rootPath), err)
 		}
 

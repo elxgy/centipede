@@ -208,5 +208,3 @@ func generateSemanticQueries(question string) []string {
 
 	return DeduplicateStrings(semanticQueries)
 }
-
-

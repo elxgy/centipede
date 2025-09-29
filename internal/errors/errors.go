@@ -28,7 +28,7 @@ const (
 var errorMessages = map[ErrorType]string{
 	ErrorConfigLoad:      "failed to load configuration",
 	ErrorStorageInit:     "failed to initialize storage",
-	ErrorIndexerInit:     "failed to initialize indexer", 
+	ErrorIndexerInit:     "failed to initialize indexer",
 	ErrorApplicationInit: "failed to initialize application",
 	ErrorSearchFailed:    "search operation failed",
 	ErrorAskFailed:       "AI query failed",

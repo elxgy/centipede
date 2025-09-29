@@ -15,7 +15,7 @@ func enrichResults(results map[string]*SearchResult, store storage.Storage) erro
 	for _, result := range results {
 		resultSlice = append(resultSlice, result)
 	}
-	
+
 	return EnrichSearchResults(resultSlice, store)
 }
 

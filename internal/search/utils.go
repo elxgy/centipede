@@ -11,7 +11,7 @@ import (
 
 func PerformSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
 	logrus.Infof("Searching for: '%s'", query)
-	
+
 	results, err := PerformIntelligentSearch(idx, store, query, searchCfg, scoringCfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to perform search: %w", err)

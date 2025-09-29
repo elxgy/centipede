@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/elxgy/centipede/internal/config"
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/elxgy/centipede/internal/config"
 	"github.com/sirupsen/logrus"
 )
 

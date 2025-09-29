@@ -32,12 +32,12 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 
 	imports := extractPythonImports(tree.RootNode(), content)
 	contextChunk := &types.ContextChunk{
-		ID:           uuid.New().String(),
-		FilePath:     filePath,
-		Language:     "python",
-		Content:      string(content),
-		Imports:      imports,
-		IndexedAt:    time.Now(),
+		ID:        uuid.New().String(),
+		FilePath:  filePath,
+		Language:  "python",
+		Content:   string(content),
+		Imports:   imports,
+		IndexedAt: time.Now(),
 	}
 	chunks = append(chunks, contextChunk)
 

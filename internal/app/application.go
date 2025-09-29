@@ -36,10 +36,10 @@ func NewApplication(cfg *config.Config, store storage.Storage, idx indexer.Index
 		store:   store,
 		indexer: idx,
 	}
-	
+
 	app.searchService = &searchServiceImpl{app: app}
 	app.indexService = &indexServiceImpl{app: app}
-	
+
 	return app
 }
 
@@ -102,4 +102,3 @@ func (i *indexServiceImpl) IndexDirectory(path string) error {
 func (i *indexServiceImpl) GetStatus() (string, error) {
 	return "Services initialized and ready", nil
 }
-
