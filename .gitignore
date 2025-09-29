@@ -73,6 +73,3 @@ build/
 dist/
 out/
 docs/PROJECT.MD
-GEMINI.md
-TODO.md
-TUI.md

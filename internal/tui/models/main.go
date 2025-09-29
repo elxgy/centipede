@@ -2,7 +2,6 @@ package models
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,18 +13,19 @@ import (
 )
 
 type MainModel struct {
-	input     *InputModel
-	search    *SearchModel
-	app       *app.Application
-	width     int
-	height    int
-	status    string
-	showHelp  bool
-	quitting  bool
-	executing bool
+	input        *InputModel
+	search       *SearchModel
+	app          *app.Application
+	width        int
+	height       int
+	status       string
+	showHelp     bool
+	prevShowHelp bool
+	quitting     bool
+	executing    bool
 }
 
-type tickMsg time.Time
+type spinnerTickMsg time.Time
 
 type aiResultMsg struct {
 	response string
@@ -39,15 +39,16 @@ type indexResultMsg struct {
 
 func NewMainModel(application *app.Application) *MainModel {
 	return &MainModel{
-		input:     NewInputModel(),
-		search:    NewSearchModel(),
-		app:       application,
-		width:     80,
-		height:    24,
-		status:    "Ready",
-		showHelp:  false,
-		quitting:  false,
-		executing: false,
+		input:        NewInputModel(),
+		search:       NewSearchModel(),
+		app:          application,
+		width:        80,
+		height:       24,
+		status:       "Ready",
+		showHelp:     false,
+		prevShowHelp: false,
+		quitting:     false,
+		executing:    false,
 	}
 }
 
@@ -55,13 +56,12 @@ func (m *MainModel) Init() tea.Cmd {
 	return tea.Batch(
 		m.input.Init(),
 		m.search.Init(),
-		m.tick(),
 	)
 }
 
-func (m *MainModel) tick() tea.Cmd {
+func (m *MainModel) spinnerTick() tea.Cmd {
 	return tea.Tick(time.Millisecond*100, func(t time.Time) tea.Msg {
-		return tickMsg(t)
+		return spinnerTickMsg(t)
 	})
 }
 
@@ -69,71 +69,26 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
-	case tickMsg:
-		cmds = append(cmds, m.tick())
-		
+	case spinnerTickMsg:
+		if m.executing {
+			cmds = append(cmds, m.spinnerTick())
+		}
+
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
 		m.updateSizes()
 
 	case tea.KeyMsg:
-		switch msg.String() {
-		case "ctrl+c":
-			m.quitting = true
-			return m, tea.Sequence(
-				tea.Printf("Thanks for using Centipede!"),
-				tea.Quit,
-			)
-		case "ctrl+r":
-			if !m.executing {
-				m.executing = true
-				m.status = "Re-indexing..."
-				m.search.SetLoading(true)
-				return m, m.performIndex()
-			}
-		case "ctrl+h":
-			m.showHelp = !m.showHelp
-			return m, nil
-		case "enter":
-			if !m.executing {
-				return m.executeCommand()
-			}
-			return m, nil
-		case "esc":
-			if m.showHelp {
-				m.showHelp = false
-				return m, nil
-			}
-		case "pgup", "pgdn":
-			if !m.executing {
-				var cmd tea.Cmd
-				m.search, cmd = m.search.Update(msg)
-				return m, cmd
-			}
+		if handled, model, cmd := m.handleSpecialKeys(msg); handled {
+			return model, cmd
 		}
 
 	case aiResultMsg:
-		m.executing = false
-		m.status = "Ready"
-		m.search.SetLoading(false)
-		if msg.err != nil {
-			m.search.SetError(msg.err.Error())
-		} else {
-			m.search.SetAIResponse(msg.response)
-		}
-		return m, nil
+		return m.handleAIResult(msg)
 
 	case indexResultMsg:
-		m.executing = false
-		m.status = "Ready"
-		m.search.SetLoading(false)
-		if msg.err != nil {
-			m.search.SetError(msg.err.Error())
-		} else {
-			m.search.SetSuccess(msg.message)
-		}
-		return m, nil
+		return m.handleIndexResult(msg)
 	}
 
 	if !m.executing {
@@ -153,6 +108,70 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+func (m *MainModel) handleSpecialKeys(msg tea.KeyMsg) (handled bool, model tea.Model, cmd tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		m.quitting = true
+		return true, m, tea.Sequence(
+			tea.Printf("Thanks for using Centipede!"),
+			tea.Quit,
+		)
+	case "ctrl+r":
+		if !m.executing {
+			model, cmd := m.executeAsyncCommand("Re-indexing...", func() tea.Msg {
+				err := m.app.IndexService().IndexDirectory(".")
+				return indexResultMsg{message: "Re-indexing completed successfully", err: err}
+			})
+			return true, model, cmd
+		}
+	case "ctrl+h":
+		m.showHelp = !m.showHelp
+		return true, m, nil
+	case "enter":
+		if !m.executing {
+			model, cmd := m.executeCommand()
+			return true, model, cmd
+		}
+		return true, m, nil
+	case "esc":
+		if m.showHelp {
+			m.showHelp = false
+			return true, m, nil
+		}
+	case "pgup", "pgdn":
+		if !m.executing {
+			var cmd tea.Cmd
+			m.search, cmd = m.search.Update(msg)
+			return true, m, cmd
+		}
+	}
+	return false, m, nil
+}
+
+func (m *MainModel) handleAIResult(msg aiResultMsg) (tea.Model, tea.Cmd) {
+	m.executing = false
+	m.status = "Ready"
+	m.search.SetLoading(false)
+	if msg.err != nil {
+		m.search.SetError(msg.err.Error())
+	} else {
+		m.search.SetAIResponse(msg.response)
+	}
+	return m, nil
+}
+
+func (m *MainModel) handleIndexResult(msg indexResultMsg) (tea.Model, tea.Cmd) {
+	m.executing = false
+	m.status = "Ready"
+	m.search.SetLoading(false)
+	if msg.err != nil {
+		m.search.SetError(msg.err.Error())
+	} else {
+		m.search.SetSuccess(msg.message)
+	}
+	return m, nil
+}
+
 func (m *MainModel) View() string {
 	if m.quitting {
 		return ""
@@ -163,8 +182,14 @@ func (m *MainModel) View() string {
 	results := m.renderResults()
 	statusBar := m.renderStatusBar()
 
-	if m.showHelp {
-		results = m.renderHelp()
+	if m.showHelp != m.prevShowHelp {
+		if m.showHelp {
+			m.search.SetHelp(m.getHelpText())
+		} else {
+			m.search.RestoreFromHelp()
+		}
+		m.prevShowHelp = m.showHelp
+		results = m.renderResults()
 	}
 
 	content := lipgloss.JoinVertical(
@@ -178,7 +203,7 @@ func (m *MainModel) View() string {
 		statusBar,
 	)
 
-	return styles.BorderStyle.Width(m.width-4).Height(m.height-2).Render(content)
+	return styles.BorderStyle.Width(m.width - 4).Height(m.height - 2).Render(content)
 }
 
 func (m *MainModel) renderHeader() string {
@@ -188,9 +213,9 @@ func (m *MainModel) renderHeader() string {
 func (m *MainModel) renderInputSection() string {
 	prompt := styles.PromptStyle.Render("Search: ")
 	input := m.input.View()
-	
+
 	inputLine := lipgloss.JoinHorizontal(lipgloss.Left, prompt, input)
-	
+
 	var suggestions string
 	if m.input.ShowSuggestions() {
 		suggestionList := m.input.GetSuggestions()
@@ -214,8 +239,8 @@ func (m *MainModel) renderResults() string {
 	return m.search.View()
 }
 
-func (m *MainModel) renderHelp() string {
-	helpText := `CENTIPEDE TUI HELP
+func (m *MainModel) getHelpText() string {
+	return `CENTIPEDE TUI HELP
 
 Available Commands:
   search <query>     - Search the codebase for functions and code
@@ -239,27 +264,24 @@ Examples:
   search handleLogin
   ask "What does the main function do?"
   index`
-
-	return styles.HelpStyle.Render(helpText)
 }
 
 func (m *MainModel) renderStatusBar() string {
-	var statusBuilder strings.Builder
-	statusBuilder.WriteString("Status: ")
-	statusBuilder.WriteString(m.status)
+	parts := []string{"Status: " + m.status}
 	
 	if m.executing {
-		statusBuilder.WriteString(" | Executing...")
+		parts = append(parts, "Executing...")
 	}
-	statusBuilder.WriteString(" | Press Ctrl+C to quit")
 	
-	return styles.HelpStyle.Render(statusBuilder.String())
+	parts = append(parts, "Press Ctrl+C to quit")
+	
+	return styles.HelpStyle.Render(strings.Join(parts, " | "))
 }
 
 func (m *MainModel) updateSizes() {
 	inputWidth := m.width - 12
 	m.input.SetWidth(inputWidth)
-	
+
 	resultsWidth := m.width - 8
 	resultsHeight := m.height - 18
 	if resultsHeight < 10 {
@@ -288,52 +310,83 @@ func (m *MainModel) executeCommand() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	return m.handleCommand(cmd)
+}
+
+func (m *MainModel) handleCommand(cmd *commands.Command) (tea.Model, tea.Cmd) {
 	switch cmd.Type {
 	case commands.CmdQuit, commands.CmdQ:
-		m.quitting = true
-		return m, tea.Sequence(
-			tea.Printf("Thanks for using Centipede!"),
-			tea.Quit,
-		)
+		return m.handleQuit()
 	case commands.CmdHelp:
-		m.showHelp = true
-		return m, nil
+		return m.handleHelpCommand()
 	case commands.CmdSearch:
-		if len(cmd.Args) == 0 {
-			m.search.SetError("Search command requires a query. Example: search handleLogin")
-			return m, nil
-		}
-		query := strings.Join(cmd.Args, " ")
-		return m.performSearch(query)
+		return m.handleSearchCommand(cmd.Args)
 	case commands.CmdAsk:
-		if len(cmd.Args) == 0 {
-			m.search.SetError("Ask command requires a question. Example: ask \"What does main function do?\"")
-			return m, nil
-		}
-		question := strings.Join(cmd.Args, " ")
-		m.executing = true
-		m.status = "Asking AI..."
-		m.search.SetLoading(true)
-		return m, m.performAsk(question)
+		return m.handleAskCommand(cmd.Args)
 	case commands.CmdIndex:
-		m.executing = true
-		m.status = "Indexing..."
-		m.search.SetLoading(true)
-		return m, m.performIndex()
+		return m.handleIndexCommand()
 	case commands.CmdStatus:
-		status, err := m.app.IndexService().GetStatus()
-		if err != nil {
-			m.search.SetError("Failed to get status: " + err.Error())
-		} else {
-			var statusBuilder strings.Builder
-			statusBuilder.WriteString("CENTIPEDE STATUS\n\n")
-			statusBuilder.WriteString(status)
-			statusBuilder.WriteString("\nTUI functioning properly")
-			m.search.SetStatus(statusBuilder.String())
-		}
+		return m.handleStatusCommand()
+	}
+	return m, nil
+}
+
+func (m *MainModel) handleQuit() (tea.Model, tea.Cmd) {
+	m.quitting = true
+	return m, tea.Sequence(
+		tea.Printf("Thanks for using Centipede!"),
+		tea.Quit,
+	)
+}
+
+func (m *MainModel) handleHelpCommand() (tea.Model, tea.Cmd) {
+	m.showHelp = !m.showHelp
+	return m, nil
+}
+
+func (m *MainModel) handleSearchCommand(args []string) (tea.Model, tea.Cmd) {
+	if len(args) == 0 {
+		m.search.SetError("Search command requires a query. Example: search handleLogin")
 		return m, nil
 	}
+	query := strings.Join(args, " ")
+	return m.performSearch(query)
+}
 
+func (m *MainModel) handleAskCommand(args []string) (tea.Model, tea.Cmd) {
+	if len(args) == 0 {
+		m.search.SetError("Ask command requires a question. Example: ask \"What does main function do?\"")
+		return m, nil
+	}
+	question := strings.Join(args, " ")
+	return m.executeAsyncCommand("Asking AI...", func() tea.Msg {
+		answer, err := m.app.SearchService().Ask(question)
+		return aiResultMsg{response: answer, err: err}
+	})
+}
+
+func (m *MainModel) handleIndexCommand() (tea.Model, tea.Cmd) {
+	return m.executeAsyncCommand("Indexing...", func() tea.Msg {
+		err := m.app.IndexService().IndexDirectory(".")
+		return indexResultMsg{message: "Indexing completed successfully", err: err}
+	})
+}
+
+func (m *MainModel) executeAsyncCommand(statusMsg string, cmdFunc func() tea.Msg) (tea.Model, tea.Cmd) {
+	m.executing = true
+	m.status = statusMsg
+	m.search.SetLoading(true)
+	return m, tea.Batch(cmdFunc, m.spinnerTick())
+}
+
+func (m *MainModel) handleStatusCommand() (tea.Model, tea.Cmd) {
+	status, err := m.app.IndexService().GetStatus()
+	if err != nil {
+		m.search.SetError("Failed to get status: " + err.Error())
+	} else {
+		statusText := fmt.Sprintf("CENTIPEDE STATUS\n\n%s\nTUI functioning properly", status)
+		m.search.SetStatus(statusText)
+	}
 	return m, nil
 }
 
@@ -356,61 +409,4 @@ func (m *MainModel) performSearch(query string) (tea.Model, tea.Cmd) {
 
 	m.search.SetResults(results)
 	return m, nil
-}
-
-func (m *MainModel) performAsk(question string) tea.Cmd {
-	return func() tea.Msg {
-		if m.app == nil {
-			return aiResultMsg{
-				response: "",
-				err:      fmt.Errorf("application not properly initialized"),
-			}
-		}
-
-		answer, err := m.app.SearchService().Ask(question)
-		if err != nil {
-			return aiResultMsg{
-				response: "",
-				err:      fmt.Errorf("failed to get AI response: %w", err),
-			}
-		}
-
-		return aiResultMsg{
-			response: answer,
-			err:      nil,
-		}
-	}
-}
-
-func (m *MainModel) performIndex() tea.Cmd {
-	return func() tea.Msg {
-		if m.app == nil {
-			return indexResultMsg{
-				message: "",
-				err:     fmt.Errorf("application not properly initialized"),
-			}
-		}
-
-		rootPath := "."
-		absPath, err := filepath.Abs(rootPath)
-		if err != nil {
-			return indexResultMsg{
-				message: "",
-				err:     fmt.Errorf("could not determine absolute path for: %s", rootPath),
-			}
-		}
-
-		err = m.app.IndexService().IndexDirectory(absPath)
-		if err != nil {
-			return indexResultMsg{
-				message: "",
-				err:     fmt.Errorf("indexing failed: %w", err),
-			}
-		}
-
-		return indexResultMsg{
-			message: fmt.Sprintf("Successfully indexed directory: %s", absPath),
-			err:     nil,
-		}
-	}
 }

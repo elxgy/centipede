@@ -8,11 +8,10 @@ import (
 
 var (
 	spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	spinnerStyle  = lipgloss.NewStyle().Foreground(Yellow) // Pre-create style
+	spinnerStyle  = lipgloss.NewStyle().Foreground(Yellow)
 )
 
 func GetSpinnerFrame() string {
-	// Use a faster update rate for smoother animation
 	frame := int(time.Now().UnixNano()/50000000) % len(spinnerFrames)
 	return spinnerFrames[frame]
 }

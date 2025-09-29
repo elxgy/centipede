@@ -2,7 +2,6 @@ package types
 
 import "time"
 
-// QueryRequest represents a user's query to the AI system
 type QueryRequest struct {
 	Text      string            `json:"text"`
 	Context   string            `json:"context,omitempty"`
@@ -12,7 +11,6 @@ type QueryRequest struct {
 	Timestamp time.Time         `json:"timestamp"`
 }
 
-// QueryResponse represents the AI's response to a query
 type QueryResponse struct {
 	Text           string        `json:"text"`
 	RelevantChunks []CodeChunk   `json:"relevant_chunks"`
@@ -23,7 +21,6 @@ type QueryResponse struct {
 	Timestamp      time.Time     `json:"timestamp"`
 }
 
-// SearchResult represents the result of a code search operation
 type SearchResult struct {
 	Chunks    []CodeChunk            `json:"chunks"`
 	TotalHits int                    `json:"total_hits"`
@@ -32,7 +29,6 @@ type SearchResult struct {
 	Facets    map[string]interface{} `json:"facets,omitempty"`
 }
 
-// IndexingResult represents the result of an indexing operation
 type IndexingResult struct {
 	FilesProcessed int           `json:"files_processed"`
 	ChunksCreated  int           `json:"chunks_created"`
@@ -43,7 +39,6 @@ type IndexingResult struct {
 	EndTime        time.Time     `json:"end_time"`
 }
 
-// IndexError represents an error that occurred during indexing
 type IndexError struct {
 	FilePath string `json:"file_path"`
 	Error    string `json:"error"`

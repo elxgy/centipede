@@ -49,16 +49,14 @@ func HighlightCodeWithWidth(code, language string, width int) string {
 	highlighted := buf.String()
 	lines := strings.Split(highlighted, "\n")
 	var result strings.Builder
-	
+
 	for i, line := range lines {
 		if i == len(lines)-1 && line == "" {
 			break
 		}
-		// Ensure every line has the background color, even empty ones
 		if strings.TrimSpace(line) == "" {
-			line = " " 
+			line = " "
 		}
-		// Apply background and consistent width to all lines
 		styledLine := lipgloss.NewStyle().
 			Background(DarkGrey).
 			Foreground(LightGrey).
@@ -69,7 +67,7 @@ func HighlightCodeWithWidth(code, language string, width int) string {
 			result.WriteString("\n")
 		}
 	}
-	
+
 	return result.String()
 }
 
@@ -82,8 +80,7 @@ func GetLanguageFromPath(filePath string) string {
 	if dotIndex := strings.LastIndex(filePath, "."); dotIndex != -1 {
 		ext = filePath[dotIndex:]
 	}
-	
-	// Use the centralized language detection from crawler package
+
 	lang, ok := crawler.GetLanguageFromExtension(ext)
 	if !ok {
 		return ""
@@ -92,7 +89,7 @@ func GetLanguageFromPath(filePath string) string {
 }
 
 func FormatCodeWithLineNumbersAndWidth(code, language string, width int) string {
-	highlighted := HighlightCodeWithWidth(code, language, width-10) // Account for line numbers
+	highlighted := HighlightCodeWithWidth(code, language, width-10)
 	lines := strings.Split(highlighted, "\n")
 
 	var formatted strings.Builder
@@ -102,16 +99,15 @@ func FormatCodeWithLineNumbersAndWidth(code, language string, width int) string 
 		}
 		lineNumStr := strconv.Itoa(i + 1)
 		lineNum := HelpStyle.Render(strings.Repeat(" ", 4-len(lineNumStr)) + lineNumStr + " │ ")
-		
-		// Ensure line has consistent background even if empty
+
 		if strings.TrimSpace(line) == "" {
 			line = lipgloss.NewStyle().
 				Background(DarkGrey).
 				Foreground(LightGrey).
-				Width(width-10).
+				Width(width - 10).
 				Render(" ")
 		}
-		
+
 		formatted.WriteString(lineNum + line + "\n")
 	}
 
@@ -126,39 +122,39 @@ func WrapText(text string, width int) string {
 	if width <= 0 {
 		return text
 	}
-	
+
 	lines := strings.Split(text, "\n")
 	var wrappedLines []string
-	
+
 	for _, line := range lines {
 		if len(line) <= width {
 			wrappedLines = append(wrappedLines, line)
 			continue
 		}
-		
+
 		words := strings.Fields(line)
 		if len(words) == 0 {
 			wrappedLines = append(wrappedLines, line)
 			continue
 		}
-		
+
 		var currentLine strings.Builder
 		for _, word := range words {
 			if currentLine.Len() > 0 && currentLine.Len()+1+len(word) > width {
 				wrappedLines = append(wrappedLines, currentLine.String())
 				currentLine.Reset()
 			}
-			
+
 			if currentLine.Len() > 0 {
 				currentLine.WriteString(" ")
 			}
 			currentLine.WriteString(word)
 		}
-		
+
 		if currentLine.Len() > 0 {
 			wrappedLines = append(wrappedLines, currentLine.String())
 		}
 	}
-	
+
 	return strings.Join(wrappedLines, "\n")
 }

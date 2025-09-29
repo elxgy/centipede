@@ -45,16 +45,12 @@ var initCmd = &cobra.Command{
 			return fmt.Errorf("failed to initialize services: %w", err)
 		}
 		defer services.Close()
-
-		// Set up signal handler for clean exit
 		setupSignalHandler()
 
 		app := tui.NewApp(services)
 		program := tea.NewProgram(app, tea.WithAltScreen())
 
 		_, err = program.Run()
-		
-		// Always clean terminal on exit, regardless of error
 		cleanTerminal()
 		
 		if err != nil {

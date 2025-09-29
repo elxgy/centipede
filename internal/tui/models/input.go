@@ -7,10 +7,10 @@ import (
 )
 
 type InputModel struct {
-	input   textinput.Model
-	history []string
-	historyIndex int
-	suggestions []string
+	input           textinput.Model
+	history         []string
+	historyIndex    int
+	suggestions     []string
 	showSuggestions bool
 }
 
@@ -70,7 +70,7 @@ func (m *InputModel) Update(msg tea.Msg) (*InputModel, tea.Cmd) {
 	}
 
 	m.input, cmd = m.input.Update(msg)
-	
+
 	current := m.input.Value()
 	m.suggestions = commands.GetSuggestions(current)
 	m.showSuggestions = len(m.suggestions) > 0 && current != ""

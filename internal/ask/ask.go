@@ -6,9 +6,9 @@ import (
 
 	"github.com/elxgy/centipede/internal/config"
 	"github.com/elxgy/centipede/internal/indexer"
+	"github.com/elxgy/centipede/internal/output"
 	"github.com/elxgy/centipede/internal/search"
 	"github.com/elxgy/centipede/internal/storage"
-	"github.com/elxgy/centipede/pkg/types"
 )
 
 func FindRelevantContext(idx indexer.Indexer, store storage.Storage, question string, askCfg config.AskConfig, scoringCfg config.ScoringConfig) ([]*search.SearchResult, error) {
@@ -38,47 +38,30 @@ func FindRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 
 func BuildPrompt(question string, results []*search.SearchResult) string {
 	if len(results) == 0 {
-		return fmt.Sprintf("Question: %s\n\nNo relevant code found in the codebase.", question)
+		return "Question: " + question + "\n\nNo relevant code found in the codebase."
 	}
 
+	// Pre-calculate capacity for better performance
+	capacity := 500 + len(question) + len(results)*200
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("Question: %s\n\n", question))
-	sb.WriteString("I have found relevant code snippets from the codebase. Please use these to answer the question.\n\n")
+	sb.Grow(capacity)
 
-	for i, result := range results {
-		sb.WriteString(fmt.Sprintf("### Result %d (Score: %.2f):\n", i+1, result.Score))
+	sb.WriteString("You are a code analysis assistant helping developers understand their codebase.\n\n")
 
-		if result.AttachedContext != nil {
-			ctxChunk, ok := result.AttachedContext.(*types.ContextChunk)
-			if ok {
-				sb.WriteString(fmt.Sprintf("**File Context:** %s\n", ctxChunk.FilePath))
-				if len(ctxChunk.Imports) > 0 {
-					sb.WriteString(fmt.Sprintf("**Imports:** `[%s]`\n", strings.Join(ctxChunk.Imports, ", ")))
-				}
-				sb.WriteString("\n")
-			}
-		}
-
-		switch chunk := result.Chunk.(type) {
-		case *types.CodeChunk:
-			sb.WriteString(fmt.Sprintf("**File:** %s\n", chunk.FilePath))
-			sb.WriteString(fmt.Sprintf("**Function:** %s\n", chunk.FuncName))
-			sb.WriteString(fmt.Sprintf("**Lines:** %d-%d\n\n", chunk.StartLine, chunk.EndLine))
-			sb.WriteString("```" + chunk.Language + "\n")
-			sb.WriteString(chunk.Content)
-			sb.WriteString("\n```\n\n")
-		case *types.ContextChunk:
-			sb.WriteString(fmt.Sprintf("**File:** %s\n\n", chunk.FilePath))
-			sb.WriteString("```" + chunk.Language + "\n")
-			sb.WriteString(chunk.Content)
-			sb.WriteString("\n```\n\n")
-		}
+	if isArchitecturalQuestion(question) {
+		sb.WriteString("The following question appears to be about code architecture or system design. ")
+		sb.WriteString("Focus on high-level patterns, component interactions, and overall structure.\n\n")
 	}
 
-	sb.WriteString("---\n\n")
-	sb.WriteString("Please provide a comprehensive answer to the original question based on the provided context. ")
+	sb.WriteString("Code Context:\n")
+
+	formatter := output.NewResultFormatter(output.FormatMarkdown, true)
+	sb.WriteString(formatter.FormatSearchResults(results))
+
+	sb.WriteString("---\n\nPlease provide a comprehensive answer based on the provided context. ")
 	sb.WriteString("Consider the relationships between functions and how they work together. ")
-	sb.WriteString(fmt.Sprintf("Question: %s", question))
+	sb.WriteString("Question: ")
+	sb.WriteString(question)
 
 	return sb.String()
 }

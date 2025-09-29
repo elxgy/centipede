@@ -25,7 +25,6 @@ func CreateCrawler(cfg *config.Config) *Crawler {
 	}
 }
 
-// Crawl walks the directory and returns a channel of file paths to process.
 func (c *Crawler) Crawl(root string) (<-chan string, error) {
 	out := make(chan string)
 

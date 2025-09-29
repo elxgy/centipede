@@ -12,7 +12,6 @@ type BleveIndexer struct {
 	config *config.Config
 }
 
-// CreateBleveIndexer creates or opens a Bleve index, creating a new one if needed.
 func CreateBleveIndexer(cfg *config.Config) (*BleveIndexer, error) {
 	indexPath := cfg.Storage.IndexPath
 	index, err := bleve.Open(indexPath)

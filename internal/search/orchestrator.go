@@ -10,7 +10,7 @@ import (
 )
 
 func enrichResults(results map[string]*SearchResult, store storage.Storage) error {
-	// Convert map to slice for shared enrichment logic
+	// convert map to slice for shared enrichment logic
 	var resultSlice []*SearchResult
 	for _, result := range results {
 		resultSlice = append(resultSlice, result)

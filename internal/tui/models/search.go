@@ -12,15 +12,30 @@ import (
 	"github.com/elxgy/centipede/pkg/types"
 )
 
+type ContentType int
+
+const (
+	ContentEmpty ContentType = iota
+	ContentSearch
+	ContentAI
+	ContentError
+	ContentSuccess
+	ContentStatus
+	ContentLoading
+	ContentHelp
+)
+
 type SearchModel struct {
-	results []*search.SearchResult
-	viewport viewport.Model
-	loading bool
-	error string
-	aiResponse string
-	successMessage string
-	statusMessage string
-	contentType string
+	results         []*search.SearchResult
+	viewport        viewport.Model
+	loading         bool
+	error           string
+	aiResponse      string
+	successMessage  string
+	statusMessage   string
+	currentContent  ContentType
+	previousContent ContentType
+	isShowingHelp   bool
 }
 
 func NewSearchModel() *SearchModel {
@@ -28,14 +43,11 @@ func NewSearchModel() *SearchModel {
 	vp.Style = styles.ResultsPanelStyle
 
 	return &SearchModel{
-		results:        make([]*search.SearchResult, 0),
-		viewport:       vp,
-		loading:        false,
-		error:          "",
-		aiResponse:     "",
-		successMessage: "",
-		statusMessage:  "",
-		contentType:    "empty",
+		results:         make([]*search.SearchResult, 0),
+		viewport:        vp,
+		currentContent:  ContentEmpty,
+		previousContent: ContentEmpty,
+		isShowingHelp:   false,
 	}
 }
 
@@ -50,120 +62,133 @@ func (m *SearchModel) Update(msg tea.Msg) (*SearchModel, tea.Cmd) {
 }
 
 func (m *SearchModel) View() string {
-	if m.loading {
-		loadingMsg := styles.RenderLoadingWithSpinner("Loading...")
-		m.viewport.SetContent(loadingMsg)
+	if m.isShowingHelp {
 		return m.viewport.View()
 	}
 
-	if m.error != "" {
-		errorMsg := styles.ErrorStyle.Render("Error: " + m.error)
-		m.viewport.SetContent(errorMsg)
-		return m.viewport.View()
-	}
-
-	if m.successMessage != "" {
-		successMsg := styles.SuccessStyle.Render(m.successMessage)
-		m.viewport.SetContent(successMsg)
-		return m.viewport.View()
-	}
-
-	if m.statusMessage != "" {
-		statusMsg := styles.HelpStyle.Render(m.statusMessage)
-		m.viewport.SetContent(statusMsg)
-		return m.viewport.View()
-	}
-
-	if m.aiResponse != "" {
-		return m.viewport.View()
-	}
-
-	if m.contentType == "search" && len(m.results) > 0 {
-		return m.viewport.View()
-	}
-
-	defaultMsg := styles.HelpStyle.Render("No results to display. Try searching for something!")
-	m.viewport.SetContent(defaultMsg)
+	m.updateViewportContent()
 	return m.viewport.View()
 }
 
-func (m *SearchModel) SetResults(results []*search.SearchResult) {
-	m.results = results
+func (m *SearchModel) updateViewportContent() {
+	switch {
+	case m.loading:
+		m.viewport.SetContent(styles.RenderLoadingWithSpinner("Loading..."))
+	case m.error != "":
+		m.viewport.SetContent(styles.ErrorStyle.Render("Error: " + m.error))
+	case m.successMessage != "":
+		m.viewport.SetContent(styles.SuccessStyle.Render(m.successMessage))
+	case m.statusMessage != "":
+		m.viewport.SetContent(styles.HelpStyle.Render(m.statusMessage))
+	case m.aiResponse != "":
+		return
+	case m.currentContent == ContentSearch && len(m.results) > 0:
+		return
+	default:
+		m.viewport.SetContent(styles.HelpStyle.Render("No results to display. Try searching for something!"))
+	}
+}
+
+func (m *SearchModel) clearState() {
 	m.loading = false
 	m.error = ""
 	m.aiResponse = ""
 	m.successMessage = ""
 	m.statusMessage = ""
-	m.contentType = "search"
-	
+	m.results = nil
+}
+
+func (m *SearchModel) transitionContent(newContent ContentType) {
+	if !m.isShowingHelp {
+		m.previousContent = m.currentContent
+	}
+	m.currentContent = newContent
+	m.isShowingHelp = false
+	m.clearState()
+}
+
+func (m *SearchModel) SetResults(results []*search.SearchResult) {
+	m.transitionContent(ContentSearch)
+	m.results = results
+
 	content := m.formatResults(results)
 	m.viewport.SetContent(content)
 }
 
 func (m *SearchModel) SetAIResponse(response string) {
+	m.transitionContent(ContentAI)
 	m.aiResponse = response
-	m.loading = false
-	m.error = ""
-	m.results = nil
-	m.successMessage = ""
-	m.statusMessage = ""
-	m.contentType = "ai"
-	
+
 	wrappedResponse := styles.WrapText(response, m.viewport.Width-4)
 	m.viewport.SetContent(wrappedResponse)
 }
 
 func (m *SearchModel) SetSuccess(message string) {
+	m.transitionContent(ContentSuccess)
 	m.successMessage = message
-	m.loading = false
-	m.error = ""
-	m.results = nil
-	m.aiResponse = ""
-	m.statusMessage = ""
-	m.contentType = "success"
 }
 
 func (m *SearchModel) SetStatus(message string) {
+	m.transitionContent(ContentStatus)
 	m.statusMessage = message
-	m.loading = false
-	m.error = ""
-	m.results = nil
-	m.aiResponse = ""
-	m.successMessage = ""
-	m.contentType = "status"
 }
 
 func (m *SearchModel) SetLoading(loading bool) {
+	m.transitionContent(ContentLoading)
 	m.loading = loading
-	if loading {
-		m.error = ""
-		m.aiResponse = ""
-		m.successMessage = ""
-		m.statusMessage = ""
-		m.contentType = "loading"
-	}
 }
 
 func (m *SearchModel) SetError(err string) {
+	m.transitionContent(ContentError)
 	m.error = err
-	m.loading = false
-	m.aiResponse = ""
-	m.successMessage = ""
-	m.statusMessage = ""
-	m.contentType = "error"
+}
+
+func (m *SearchModel) SetHelp(helpText string) {
+	m.previousContent = m.currentContent
+	m.isShowingHelp = true
+	helpMsg := styles.HelpStyle.Render(helpText)
+	m.viewport.SetContent(helpMsg)
+}
+
+func (m *SearchModel) RestoreFromHelp() {
+	if !m.isShowingHelp {
+		return
+	}
+
+	m.isShowingHelp = false
+	m.currentContent = m.previousContent
+
+	switch m.previousContent {
+	case ContentSearch:
+		if len(m.results) > 0 {
+			content := m.formatResults(m.results)
+			m.viewport.SetContent(content)
+		}
+	case ContentAI:
+		if m.aiResponse != "" {
+			wrappedResponse := styles.WrapText(m.aiResponse, m.viewport.Width-4)
+			m.viewport.SetContent(wrappedResponse)
+		}
+	case ContentError, ContentSuccess, ContentStatus, ContentLoading:
+		return
+	}
 }
 
 func (m *SearchModel) SetSize(width, height int) {
 	m.viewport.Width = width
 	m.viewport.Height = height
-	
-	switch m.contentType {
-	case "ai":
+
+	if m.isShowingHelp {
+		return
+	}
+
+	switch m.currentContent {
+	case ContentAI:
 		if m.aiResponse != "" {
 			wrappedResponse := styles.WrapText(m.aiResponse, width-4)
 			m.viewport.SetContent(wrappedResponse)
 		}
-	case "search":
+	case ContentSearch:
 		if len(m.results) > 0 {
 			content := m.formatResults(m.results)
 			m.viewport.SetContent(content)
@@ -178,17 +203,17 @@ func (m *SearchModel) formatResults(results []*search.SearchResult) string {
 
 	var content strings.Builder
 	content.Grow(len(results) * 512)
-	
+
 	codeWidth := m.viewport.Width - 4
 	if codeWidth < 40 {
 		codeWidth = 40
 	}
-	
+
 	for i, result := range results {
 		if i > 0 {
 			content.WriteString("\n\n")
 		}
-		
+
 		content.WriteString("--------------------------------------------------\n")
 		content.WriteString("Relevance: ")
 		relevanceStr := strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", result.Score), "0"), ".")
@@ -219,5 +244,3 @@ func (m *SearchModel) formatResults(results []*search.SearchResult) string {
 
 	return content.String()
 }
-
-

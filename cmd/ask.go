@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/elxgy/centipede/internal/errors"
 	"github.com/spf13/cobra"
 )
 
@@ -12,19 +13,17 @@ var askCmd = &cobra.Command{
 	Long:  `Uses the indexed codebase as context to answer a question via an AI model.`,
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		question := args[0]
-
 		app, err := InitializeApplication()
 		if err != nil {
-			return fmt.Errorf("failed to initialize application: %w", err)
+			return errors.WrapApplicationError(err)
 		}
 		defer app.Close()
 
 		fmt.Println("\nAsking AI...")
 
-		answer, err := app.SearchService().Ask(question)
+		answer, err := app.SearchService().Ask(args[0])
 		if err != nil {
-			return fmt.Errorf("failed to get answer from AI: %w", err)
+			return errors.New(errors.ErrorAskFailed, err)
 		}
 
 		fmt.Println("\nAnswer:")

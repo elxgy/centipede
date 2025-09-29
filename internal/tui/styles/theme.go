@@ -5,60 +5,60 @@ import (
 )
 
 var (
-	Yellow = lipgloss.Color("#FFDD44")
-	Purple = lipgloss.Color("#9966CC")
-	Grey   = lipgloss.Color("#808080")
-	DarkGrey = lipgloss.Color("#2D2D2D")
+	Yellow    = lipgloss.Color("#FFDD44")
+	Purple    = lipgloss.Color("#9966CC")
+	Grey      = lipgloss.Color("#808080")
+	DarkGrey  = lipgloss.Color("#2D2D2D")
 	LightGrey = lipgloss.Color("#E0E0E0")
-	Green = lipgloss.Color("#00AA00")
-	Red = lipgloss.Color("#DD4444")
+	Green     = lipgloss.Color("#00AA00")
+	Red       = lipgloss.Color("#DD4444")
 )
 
 var (
 	HeaderStyle = lipgloss.NewStyle().
-		Foreground(Purple).
-		Bold(true).
-		Width(80).
-		Align(lipgloss.Center)
+			Foreground(Purple).
+			Bold(true).
+			Width(80).
+			Align(lipgloss.Center)
 
 	BorderStyle = lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(Yellow).
-		Padding(1)
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(Yellow).
+			Padding(1)
 
 	InputStyle = lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(Yellow).
-		Padding(0, 1)
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(Yellow).
+			Padding(0, 1)
 
 	ResultsPanelStyle = lipgloss.NewStyle().
-		Padding(1)
+				Padding(1)
 
 	StatusStyle = lipgloss.NewStyle().
-		Background(DarkGrey).
-		Foreground(LightGrey).
-		Padding(0, 1)
+			Background(DarkGrey).
+			Foreground(LightGrey).
+			Padding(0, 1)
 
 	PromptStyle = lipgloss.NewStyle().
-		Foreground(Yellow).
-		Bold(true)
+			Foreground(Yellow).
+			Bold(true)
 
 	ErrorStyle = lipgloss.NewStyle().
-		Foreground(Red).
-		Bold(true)
+			Foreground(Red).
+			Bold(true)
 
 	SuccessStyle = lipgloss.NewStyle().
-		Foreground(Green).
-		Bold(true)
+			Foreground(Green).
+			Bold(true)
 
 	CodeStyle = lipgloss.NewStyle().
-		Background(DarkGrey).
-		Foreground(LightGrey).
-		Padding(1)
+			Background(DarkGrey).
+			Foreground(LightGrey).
+			Padding(1)
 
 	HelpStyle = lipgloss.NewStyle().
-		Foreground(Grey).
-		Italic(true)
+			Foreground(Grey).
+			Italic(true)
 )
 
 func GetCentipedeTitle() string {

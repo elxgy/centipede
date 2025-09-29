@@ -33,7 +33,7 @@ func Parse(input string) *Command {
 
 	cmdType := strings.ToLower(parts[0])
 	args := []string{}
-	
+
 	if len(parts) > 1 {
 		args = parts[1:]
 	}
@@ -75,12 +75,12 @@ func GetSuggestions(partial string) []string {
 
 	partial = strings.ToLower(partial)
 	suggestions := make([]string, 0, len(allCommandSuggestions))
-	
+
 	for _, cmd := range allCommandSuggestions {
 		if strings.HasPrefix(strings.ToLower(cmd), partial) {
 			suggestions = append(suggestions, cmd)
 		}
 	}
-	
+
 	return suggestions
 }
