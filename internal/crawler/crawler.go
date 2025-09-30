@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/elxgy/centipede/internal/config"
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/elxgy/centipede/internal/config"
 	"github.com/sirupsen/logrus"
 )
 
@@ -25,7 +25,6 @@ func CreateCrawler(cfg *config.Config) *Crawler {
 	}
 }
 
-// Crawl walks the directory and returns a channel of file paths to process.
 func (c *Crawler) Crawl(root string) (<-chan string, error) {
 	out := make(chan string)
 

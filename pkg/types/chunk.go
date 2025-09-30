@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// Chunk is an interface representing a piece of indexable content.
 type Chunk interface {
 	GetType() string
 	GetFilePath() string
@@ -40,7 +39,6 @@ func (s JSONStringSlice) Value() (driver.Value, error) {
 	return json.Marshal(s)
 }
 
-// CodeChunk represents a single function or method.
 type CodeChunk struct {
 	ID              string          `json:"id" db:"id"`
 	FilePath        string          `json:"file_path" db:"file_path"`
@@ -78,7 +76,6 @@ func (c *CodeChunk) GetContent() string {
 	return c.Content
 }
 
-// ContextChunk represents the file-level context (imports, comments, globals).
 type ContextChunk struct {
 	ID           string          `json:"id" db:"id"`
 	FilePath     string          `json:"file_path" db:"file_path"`

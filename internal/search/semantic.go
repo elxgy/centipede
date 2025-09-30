@@ -206,19 +206,5 @@ func generateSemanticQueries(question string) []string {
 		}
 	}
 
-	return removeDuplicateStrings(semanticQueries)
-}
-
-func removeDuplicateStrings(slice []string) []string {
-	seen := make(map[string]bool)
-	var result []string
-
-	for _, item := range slice {
-		if !seen[item] {
-			seen[item] = true
-			result = append(result, item)
-		}
-	}
-
-	return result
+	return DeduplicateStrings(semanticQueries)
 }

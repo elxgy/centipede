@@ -37,7 +37,6 @@ func CreateGeminiClient(ctx context.Context, aiConfig config.AIConfig) (*GeminiC
 	}, nil
 }
 
-// GenerateContent generates content with optimized thinking mode configuration.
 func (c *GeminiClient) GenerateContent(ctx context.Context, prompt string) (string, error) {
 	content := genai.Text(prompt)
 

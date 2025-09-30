@@ -29,7 +29,6 @@ func CreateIndexerEngine(cfg *config.Config, store storage.Storage, idx indexer.
 	}
 }
 
-// Run orchestrates the crawling and incremental indexing process.
 func (e *IndexerEngine) Run(rootPath string) error {
 	cr := crawler.CreateCrawler(e.Cfg)
 	filesChan, err := cr.Crawl(rootPath)

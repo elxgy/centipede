@@ -10,36 +10,13 @@ import (
 )
 
 func enrichResults(results map[string]*SearchResult, store storage.Storage) error {
-	filePaths := make(map[string]bool)
-	for _, res := range results {
-		if res.Chunk.GetType() == "function" {
-			filePaths[res.Chunk.GetFilePath()] = true
-		}
+	// convert map to slice for shared enrichment logic
+	var resultSlice []*SearchResult
+	for _, result := range results {
+		resultSlice = append(resultSlice, result)
 	}
 
-	if len(filePaths) == 0 {
-		return nil
-	}
-
-	paths := make([]string, 0, len(filePaths))
-	for path := range filePaths {
-		paths = append(paths, path)
-	}
-
-	contextMap, err := store.GetContextChunksForFilePaths(paths)
-	if err != nil {
-		return err
-	}
-
-	for _, res := range results {
-		if res.Chunk.GetType() == "function" {
-			if ctxChunk, ok := contextMap[res.Chunk.GetFilePath()]; ok {
-				res.AttachedContext = ctxChunk
-			}
-		}
-	}
-
-	return nil
+	return EnrichSearchResults(resultSlice, store)
 }
 
 func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {

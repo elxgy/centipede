@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/viper"
 )
 
-// Config holds all configuration for the Centipede application
 type Config struct {
 	Project  ProjectConfig  `mapstructure:"project"`
 	Indexing IndexingConfig `mapstructure:"indexing"`
@@ -21,13 +20,11 @@ type Config struct {
 	Logging  LoggingConfig  `mapstructure:"logging"`
 }
 
-// ProjectConfig holds project-specific configuration
 type ProjectConfig struct {
 	RootPath        string   `mapstructure:"root_path"`
 	ExcludePatterns []string `mapstructure:"exclude_patterns"`
 }
 
-// IndexingConfig holds indexing-specific configuration
 type IndexingConfig struct {
 	BatchSize   int                `mapstructure:"batch_size"`
 	MaxFileSize int64              `mapstructure:"max_file_size"`
@@ -36,7 +33,6 @@ type IndexingConfig struct {
 	Mapping     IndexMappingConfig `mapstructure:"mapping"`
 }
 
-// IndexMappingConfig holds the configuration for the Bleve index mapping.
 type IndexMappingConfig struct {
 	DefaultAnalyzer       string `mapstructure:"default_analyzer"`
 	ContentFieldAnalyzer  string `mapstructure:"content_field_analyzer"`
@@ -49,7 +45,6 @@ type IndexMappingConfig struct {
 	CodeChunkDocName      string `mapstructure:"code_chunk_doc_name"`
 }
 
-// ScoringConfig holds shared scoring configuration used by both search and ask commands
 type ScoringConfig struct {
 	Adjustments                  ScoringAdjustments `mapstructure:"adjustments"`
 	CodeChunkWeights             ScoringWeights     `mapstructure:"code_chunk_weights"`
@@ -59,28 +54,23 @@ type ScoringConfig struct {
 	LengthBonusCoverageThreshold float64            `mapstructure:"length_bonus_coverage_threshold"`
 }
 
-// SearchConfig holds search-specific configuration
 type SearchConfig struct {
-	MaxResults       int  `mapstructure:"max_results"`
-	IncludeLocations bool `mapstructure:"include_locations"`
-	// Intelligent Search Configuration
-	PhraseSearchThreshold float64 `mapstructure:"phrase_search_threshold"`
-	TermSearchThreshold   float64 `mapstructure:"term_search_threshold"`
-	FuzzySearchThreshold  float64 `mapstructure:"fuzzy_search_threshold"`
-	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
-	TermMinLength         int     `mapstructure:"term_min_length"`
-	MinResultsForFuzzy    int     `mapstructure:"min_results_for_fuzzy"`
-	MaxFinalResults       int     `mapstructure:"max_final_results"`
-	MinScoreThreshold     float64 `mapstructure:"min_score_threshold"`
-	// Context Enhancement Configuration
-	IncludeCalledFunctions bool `mapstructure:"include_called_functions"`
-	MaxCalledFunctions     int  `mapstructure:"max_called_functions"`
-	MaxTotalContextChunks  int  `mapstructure:"max_total_context_chunks"`
+	MaxResults             int     `mapstructure:"max_results"`
+	IncludeLocations       bool    `mapstructure:"include_locations"`
+	PhraseSearchThreshold  float64 `mapstructure:"phrase_search_threshold"`
+	TermSearchThreshold    float64 `mapstructure:"term_search_threshold"`
+	FuzzySearchThreshold   float64 `mapstructure:"fuzzy_search_threshold"`
+	FunctionNameBoost      float64 `mapstructure:"function_name_boost"`
+	TermMinLength          int     `mapstructure:"term_min_length"`
+	MinResultsForFuzzy     int     `mapstructure:"min_results_for_fuzzy"`
+	MaxFinalResults        int     `mapstructure:"max_final_results"`
+	MinScoreThreshold      float64 `mapstructure:"min_score_threshold"`
+	IncludeCalledFunctions bool    `mapstructure:"include_called_functions"`
+	MaxCalledFunctions     int     `mapstructure:"max_called_functions"`
+	MaxTotalContextChunks  int     `mapstructure:"max_total_context_chunks"`
 }
 
-// AskConfig holds ask command specific configuration
 type AskConfig struct {
-	// Search behavior for AI context gathering
 	MaxResults            int     `mapstructure:"max_results"`
 	MaxFinalResults       int     `mapstructure:"max_final_results"`
 	MaxContextChunks      int     `mapstructure:"max_context_chunks"`
@@ -92,9 +82,8 @@ type AskConfig struct {
 	TermMinLength         int     `mapstructure:"term_min_length"`
 	FunctionNameBoost     float64 `mapstructure:"function_name_boost"`
 	// Semantic expansion for broader context
-	EnableSemanticExpansion bool `mapstructure:"enable_semantic_expansion"`
-	SemanticExpansionLimit  int  `mapstructure:"semantic_expansion_limit"`
-	// Architectural search for overview questions
+	EnableSemanticExpansion   bool `mapstructure:"enable_semantic_expansion"`
+	SemanticExpansionLimit    int  `mapstructure:"semantic_expansion_limit"`
 	EnableArchitecturalSearch bool `mapstructure:"enable_architectural_search"`
 	ArchitecturalSearchLimit  int  `mapstructure:"architectural_search_limit"`
 	IncludeCalledFunctions    bool `mapstructure:"include_called_functions"`
@@ -102,22 +91,19 @@ type AskConfig struct {
 	MaxTotalContextChunks     int  `mapstructure:"max_total_context_chunks"`
 }
 
-// AIConfig holds AI/Gemini-specific configuration
 type AIConfig struct {
 	Model          string  `mapstructure:"model"`
 	MaxTokens      int     `mapstructure:"max_tokens"`
 	Temperature    float32 `mapstructure:"temperature"`
 	APIKey         string  `mapstructure:"api_key"`
-	ThinkingBudget int     `mapstructure:"thinking_budget"` // 0 = disabled, -1 = dynamic, >0 = specific token count
+	ThinkingBudget int     `mapstructure:"thinking_budget"`
 }
 
-// StorageConfig holds storage-specific configuration
 type StorageConfig struct {
 	DBPath    string `mapstructure:"db_path"`
 	IndexPath string `mapstructure:"index_path"`
 }
 
-// LoggingConfig holds logging configuration
 type LoggingConfig struct {
 	Level  string `mapstructure:"level"`
 	Format string `mapstructure:"format"`
@@ -134,7 +120,6 @@ type ScoringAdjustments struct {
 	ContextPenalty     float64 `mapstructure:"context_penalty"`
 }
 
-// ScoringWeights holds the weights for different scoring components.
 type ScoringWeights struct {
 	PhraseMatch   float64 `mapstructure:"phrase_match"`
 	QueryCoverage float64 `mapstructure:"query_coverage"`
@@ -226,19 +211,15 @@ func validate(config *Config) error {
 		return fmt.Errorf("AI API key is required (set GEMINI_API_KEY or CENTIPEDE_AI_API_KEY)")
 	}
 
-	if err := ensureDir(filepath.Dir(config.Storage.DBPath)); err != nil {
+	if err := os.MkdirAll(filepath.Dir(config.Storage.DBPath), 0755); err != nil {
 		return fmt.Errorf("failed to create DB directory: %w", err)
 	}
 
-	if err := ensureDir(config.Storage.IndexPath); err != nil {
+	if err := os.MkdirAll(config.Storage.IndexPath, 0755); err != nil {
 		return fmt.Errorf("failed to create index directory: %w", err)
 	}
 
 	return nil
-}
-
-func ensureDir(path string) error {
-	return os.MkdirAll(path, 0755)
 }
 
 func getExecutableDir() (string, error) {

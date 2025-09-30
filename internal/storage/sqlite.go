@@ -74,8 +74,12 @@ func (s *SQLiteStore) initSchema() error {
 }
 
 func (s *SQLiteStore) StoreChunks(chunks []types.Chunk) error {
-	codeChunks := []*types.CodeChunk{}
-	contextChunks := []*types.ContextChunk{}
+	if len(chunks) == 0 {
+		return nil
+	}
+
+	codeChunks := make([]*types.CodeChunk, 0, len(chunks))
+	contextChunks := make([]*types.ContextChunk, 0, len(chunks)/10)
 
 	for _, chunk := range chunks {
 		switch c := chunk.(type) {
@@ -85,6 +89,11 @@ func (s *SQLiteStore) StoreChunks(chunks []types.Chunk) error {
 			contextChunks = append(contextChunks, c)
 		}
 	}
+
+	return s.insertChunksInTransaction(codeChunks, contextChunks)
+}
+
+func (s *SQLiteStore) insertChunksInTransaction(codeChunks []*types.CodeChunk, contextChunks []*types.ContextChunk) error {
 
 	tx, err := s.db.Beginx()
 	if err != nil {

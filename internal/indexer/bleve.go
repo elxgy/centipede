@@ -1,10 +1,10 @@
 package indexer
 
 import (
-	"github.com/elxgy/centipede/internal/config"
-	"github.com/elxgy/centipede/pkg/types"
 	"github.com/blevesearch/bleve/v2"
 	"github.com/blevesearch/bleve/v2/mapping"
+	"github.com/elxgy/centipede/internal/config"
+	"github.com/elxgy/centipede/pkg/types"
 )
 
 type BleveIndexer struct {
@@ -12,7 +12,6 @@ type BleveIndexer struct {
 	config *config.Config
 }
 
-// CreateBleveIndexer creates or opens a Bleve index, creating a new one if needed.
 func CreateBleveIndexer(cfg *config.Config) (*BleveIndexer, error) {
 	indexPath := cfg.Storage.IndexPath
 	index, err := bleve.Open(indexPath)

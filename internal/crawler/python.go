@@ -30,19 +30,17 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 
 	var chunks []types.Chunk
 
-	// Extract file-level context
 	imports := extractPythonImports(tree.RootNode(), content)
 	contextChunk := &types.ContextChunk{
-		ID:           uuid.New().String(),
-		FilePath:     filePath,
-		Language:     "python",
-		Content:      string(content), // Simple approach for now
-		Imports:      imports,
-		IndexedAt:    time.Now(),
+		ID:        uuid.New().String(),
+		FilePath:  filePath,
+		Language:  "python",
+		Content:   string(content),
+		Imports:   imports,
+		IndexedAt: time.Now(),
 	}
 	chunks = append(chunks, contextChunk)
 
-	// Extract functions
 	funcQuery, err := sitter.NewQuery([]byte(`
 		(function_definition
 			name: (identifier) @name)
