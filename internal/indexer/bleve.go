@@ -58,7 +58,7 @@ func (b *BleveIndexer) IndexChunks(chunks []types.Chunk) error {
 	batch := b.index.NewBatch()
 	for _, chunk := range chunks {
 		var id string
-		var dataToIndex interface{}
+		var dataToIndex any
 
 		switch v := chunk.(type) {
 		case *types.CodeChunk:
