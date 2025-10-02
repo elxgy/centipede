@@ -65,9 +65,10 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 
 		for _, c := range m.Captures {
 			captureName := funcQuery.CaptureNameForId(c.Index)
-			if captureName == "name" {
+			switch captureName {
+			case "name":
 				funcName = c.Node.Content(content)
-			} else if captureName == "function" {
+			case "function":
 				funcNode = c.Node
 			}
 		}
@@ -104,7 +105,7 @@ func extractPythonImports(root *sitter.Node, content []byte) []string {
 
 	importQuery, err := sitter.NewQuery([]byte(`
 		(import_statement name: (dotted_name) @import)
-		(import_from_statement 
+		(import_from_statement
 			module_name: (dotted_name) @from_import
 			name: (dotted_name (identifier) @name)*)
 	`), python.GetLanguage())
@@ -145,19 +146,19 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 		; Simple function calls
 		(call
 			function: (identifier) @function_name)
-		
+
 		; Method calls on objects (obj.method())
 		(call
 			function: (attribute
 				object: (identifier) @object
 				attribute: (identifier) @method))
-		
+
 		; Chained method calls (obj.attr.method())
 		(call
 			function: (attribute
 				object: (attribute) @nested_object
 				attribute: (identifier) @method))
-		
+
 		; Module function calls (module.function())
 		(call
 			function: (attribute
