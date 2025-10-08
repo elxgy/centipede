@@ -16,7 +16,7 @@ type Chunk interface {
 // JSONStringSlice implements SQL Scanner/Valuer for automatic JSON conversion.
 type JSONStringSlice []string
 
-func (s *JSONStringSlice) Scan(value interface{}) error {
+func (s *JSONStringSlice) Scan(value any) error {
 	if value == nil {
 		*s = nil
 		return nil

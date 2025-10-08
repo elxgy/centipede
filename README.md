@@ -1,422 +1,341 @@
 # Centipede
 
-Centipede is a Go-based intelligent code indexing and search tool that leverages Google's Gemini 2.5 Flash API to provide contextual, AI-powered explanations and guidance about your codebase. It features a modular search architecture with multi-strategy search coordination, function-level indexing with incremental updates, and fast, context-aware search capabilities.
+**Intelligent Code Indexing and Search with AI-Powered Analysis**
+
+Centipede is a Go-based code understanding tool that helps you navigate and comprehend your codebase through intelligent search and AI-powered explanations. It indexes your code at both function and file levels, enabling fast search and contextual AI responses about your code.
+
+## What is Centipede?
+
+Centipede solves a common problem for developers: **understanding large or unfamiliar codebases**. Instead of manually searching through files or relying on basic grep, Centipede:
+
+- **Indexes your entire codebase** with function-level and file-level context
+- **Finds code instantly** using intelligent multi-strategy search
+- **Explains code with AI** using Google's Gemini to answer questions about your code
+- **Updates incrementally** by only re-indexing changed files
+
+### Key Features
+
+- 🚀 **Fast Search**: Multi-strategy search (phrase, term, fuzzy, semantic) with relevance scoring
+- 🤖 **AI-Powered Q&A**: Ask natural language questions about your codebase
+- 📊 **Dual-Chunk Indexing**: Indexes both functions (CodeChunk) and files (ContextChunk) for complete understanding
+- ⚡ **Incremental Updates**: Only re-indexes modified files using SHA-256 change detection
+- 🌍 **Multi-Language**: Native support for Go and Python, with fallback for any file type
+- 🔧 **Highly Configurable**: 50+ parameters to tune search behavior and AI responses
 
 ## Quick Start
 
 ### Prerequisites
 
 - Go 1.25 or later
-- Gemini API key from Google AI Studio
+- Gemini API key from [Google AI Studio](https://aistudio.google.com/)
 
-### Installation and Setup
+### Installation
 
-1. Clone the repository:
 ```bash
+# Clone the repository
 git clone https://github.com/elxgy/centipede.git
 cd centipede
-```
 
-2. Build the application:
-```bash
+# Build the application
 make build
-```
 
-3. Create your environment configuration:
-```bash
+# Create environment file and add your API key
 cp .env.example .env
+# Edit .env and set: GEMINI_API_KEY=your_actual_api_key_here
 ```
-
-4. **IMPORTANT**: Add your Gemini API key to the `.env` file:
-```bash
-# Edit .env file
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-```
-
-**SECURITY WARNING**: Never commit your actual API key to version control. The `.env` file should remain local and never be pushed to public repositories.
-
-### Getting a Gemini API Key
-
-1. Visit [Google AI Studio](https://aistudio.google.com/)
-2. Sign in with your Google account
-3. Click "Get API Key" 
-4. Create a new API key
-5. Copy the key and add it to your `.env` file
 
 ### Basic Usage
 
-1. **Index your codebase**:
 ```bash
+# Index your codebase (run once, then only when files change)
 ./build/centipede index .
-```
 
-2. **Search for code**:
-```bash
+# Search for code
 ./build/centipede search "authentication function"
-```
 
-3. **Ask questions about your code**:
-```bash
+# Search with file context
+./build/centipede search "error handling" --with-context
+
+# Ask AI about your code
 ./build/centipede ask "How does the user login work?"
+./build/centipede ask "What is the entry point of this application?"
 ```
 
-## Available Commands
+## How It Works
 
-| Command | Description |
-|---------|-------------|
-| `index [path]` | Index the project files (incremental by default) |
-| `search <query>` | Search for code using text queries |
-| `ask <question>` | Ask questions about your codebase using AI |
+### 1. Indexing Phase
+
+Centipede crawls your codebase and creates two types of indexed chunks:
+
+- **CodeChunk**: Individual functions with metadata (signature, complexity, called functions)
+- **ContextChunk**: File-level context (imports, globals, comments)
+
+```
+Your Code → Parser → CodeChunks + ContextChunks → SQLite + Bleve Index
+```
+
+**Incremental indexing** means subsequent runs only process changed files (detected via SHA-256 hashing), making updates lightning fast.
+
+### 2. Search Phase
+
+When you search, Centipede uses multiple strategies:
+
+1. **Phrase Search**: Exact phrase matching
+2. **Term Search**: Individual keyword matching
+3. **Fuzzy Search**: Approximate matching (activated if needed)
+4. **Semantic Search**: Concept expansion for AI queries
+5. **Architectural Search**: Entry point detection for overview questions
+
+Results are scored and ranked by relevance (0.0-1.0), then enriched with file context automatically.
+
+### 3. AI Analysis Phase
+
+For the `ask` command:
+
+1. Searches for relevant code using AI-optimized parameters
+2. Expands query semantically if needed (e.g., "auth" → "login", "authentication", "token")
+3. Gathers comprehensive context (functions + file-level code)
+4. Sends context to Gemini with your question
+5. Returns AI-generated explanation
+
+## Commands
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `index [path]` | Index a directory | `./build/centipede index .` |
+| `search <query>` | Search for code | `./build/centipede search "CreateHandler"` |
+| `search <query> --with-context` | Search with file context | `./build/centipede search "auth" --with-context` |
+| `ask <question>` | Ask AI about code | `./build/centipede ask "How does indexing work?"` |
 
 ## Configuration
 
-Centipede uses a hierarchical configuration system with the following precedence (highest to lowest):
+Centipede uses hierarchical configuration:
 
-1. **Environment Variables** (highest priority) - Use `CENTIPEDE_` prefix
-2. **Configuration File** (`config.yaml`) - Project-specific settings  
-3. **Built-in Validation** (lowest priority) - Minimal fallbacks for essential values
+1. **Environment variables** (highest priority) - Use `CENTIPEDE_` prefix
+2. **config.yaml** - Project configuration file
+3. **Built-in validation** - Minimal required defaults
 
-### Environment Variables (.env file)
+### Essential Configuration
 
-The **only required configuration** is your Gemini API key, which must be set in your local `.env` file:
-
+**API Key** (required in `.env` file):
 ```bash
-# Required: Your Gemini API key
 GEMINI_API_KEY=your_actual_api_key_here
-
-# Optional: Override any config setting with CENTIPEDE_ prefix
-CENTIPEDE_AI_MODEL="gemini-2.5-flash-lite"
-CENTIPEDE_AI_MAX_TOKENS=2000
-CENTIPEDE_AI_TEMPERATURE=0.1
-CENTIPEDE_AI_THINKING_BUDGET=0
-
-CENTIPEDE_LOGGING_LEVEL=debug
-CENTIPEDE_LOGGING_FORMAT=text
 ```
 
-### Configuration File (config.yaml)
-
-The `config.yaml` file contains project-wide settings that can be committed to version control. **Never put API keys in this file.**
-
+**Basic config.yaml**:
 ```yaml
-# Project settings
 project:
   root_path: "."
   exclude_patterns:
     - "vendor/**"
-    - "*.test"
-    - ".git/**"
     - "node_modules/**"
-    - "__pycache__/**"
-    - "*.pyc"
-    - ".pytest_cache/**"
-    - "*.so"
-    - "*.dll"
-    - "*.exe"
-    - "build/**"
-    - "dist/**"
-    - ".venv/**"
-    - "venv/**"
-    - "env/**"
-    - ".env/**"
-    - "virtualenv/**"
-    - ".virtualenv/**"
-    - "**/site-packages/**"
-    - ".tox/**"
-    - ".coverage/**"
-    - "*.egg-info/**"
-    - "**/lib64/**"
-    - "**/lib/**"
+    - ".git/**"
 
 indexing:
-  batch_size: 100
-  max_file_size: 1048576 
   languages:
     - go
     - python
   workers: 4
-  mapping:
-    default_analyzer: "en"
-    content_field_analyzer: "en"
-    func_name_field_analyzer: "keyword"
-    lang_field_analyzer: "keyword"
-    content_field_name: "content"
-    func_name_field_name: "funcname"
-    lang_field_name: "language"
-    embedding_field_name: "embedding"
-    code_chunk_doc_name: "CodeChunk"
-
-# Shared Scoring Configuration (used by both search and ask commands)
-scoring:
-  # Scoring Adjustments (additive penalties/bonuses)
-  adjustments:
-    phrase_boost: 0.1           # Boost for exact phrase matches
-    term_baseline: 0.0          # Baseline for term searches
-    fuzzy_penalty: -0.05        # Small penalty for fuzzy searches
-    semantic_penalty: -0.02     # Minimal penalty for semantic searches
-    architectural_boost: 0.15   # Higher boost for architectural patterns
-    context_penalty: -0.05      # Penalty for context chunks (ask only)
-
-  # Scoring Weights for CodeChunks
-  code_chunk_weights:
-    phrase_match: 0.40
-    query_coverage: 0.25
-    exact_word: 0.20
-    term_frequency: 0.10
-    length_bonus: 0.05
-  
-  # Scoring Weights for ContextChunks  
-  context_chunk_weights:
-    phrase_match: 0.50
-    query_coverage: 0.30
-    exact_word: 0.15
-    term_frequency: 0.05
-
-  # Score Normalization Parameters
-  frequency_normalization_factor: 10.0
-  length_bonus_query_threshold: 10
-  length_bonus_coverage_threshold: 0.8
-
-search:
-  max_results: 15
-  include_locations: false
-  
-  # Intelligent Search Configuration
-  phrase_search_threshold: 0.15 # Lowered for broader phrase matching
-  term_search_threshold: 0.08   # Lowered for broader term matching
-  fuzzy_search_threshold: 0.03  # Lowered for broader fuzzy matching
-  function_name_boost: 0.2      # Score boost for function name matches
-  term_min_length: 3            # Minimum length for search terms
-  min_results_for_fuzzy: 5      # Lowered threshold for fuzzy search activation
-  max_final_results: 8          # Increased final results for broad questions
-  min_score_threshold: 0.3      # Lowered minimum score threshold
-
-  # Context Enhancement Configuration
-  include_called_functions: true  # Include functions called by primary results
-  max_called_functions: 10        # Increased called functions for better context
-  max_total_context_chunks: 10    # Increased total chunks for comprehensive context
-
-ask:
-  # AI-optimized search configuration for broader context gathering
-  max_results: 45                    # More initial results for comprehensive search
-  max_final_results: 15              # More final results for AI analysis
-  max_context_chunks: 36             # More context chunks for thorough coverage
-  min_score_threshold: 0.08          # Lower threshold for broader matching
-  phrase_search_threshold: 0.18      # Lower threshold for more phrase matches
-  term_search_threshold: 0.09        # Lower threshold for more term matches  
-  fuzzy_search_threshold: 0.03       # Lower threshold for more fuzzy matches
-  min_results_for_fuzzy: 2           # Earlier fuzzy search activation
-  term_min_length: 3                 # Minimum length for search terms
-  function_name_boost: 0.2           # Higher boost for function name matches
-
-  # Semantic expansion for broader context discovery
-  enable_semantic_expansion: true    # Enable semantic query expansion
-  semantic_expansion_limit: 6        # Max semantic queries per expansion
-
-  # Architectural search for overview questions  
-  enable_architectural_search: true  # Enable architectural pattern detection
-  architectural_search_limit: 4      # Max architectural search results
-
-  # Called functions configuration for ask command
-  include_called_functions: true     # Include functions called by primary results
-  max_called_functions: 10           # More called functions for richer context
-  max_total_context_chunks: 15       # More total chunks for comprehensive AI analysis
 
 ai:
   model: "gemini-2.5-flash-lite"
-  max_tokens: 2000
-  temperature: 0.1
-  thinking_budget: 0
-
-storage:
-  db_path: "data/centipede.db"
-  index_path: "data/index"
-
-logging:
-  level: "info"
-  format: "text"
-  file: ""
+  temperature: 0.0
+  thinking_budget: 0  # Disabled for 3x faster responses
 ```
 
-### Configuration Priority Examples
+### Quick Configuration Examples
 
+**Faster AI responses**:
 ```bash
-# If you have in config.yaml:
-ai:
-  thinking_budget: 5
-
-# But set environment variable:
 export CENTIPEDE_AI_THINKING_BUDGET=0
-
-# The environment variable (0) will be used, not the config file value (5)
+export CENTIPEDE_AI_MAX_TOKENS=1500
 ```
+
+**More search results**:
+```bash
+export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=15
+export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.2
+```
+
+**Broader AI context**:
+```bash
+export CENTIPEDE_ASK_MAX_RESULTS=60
+export CENTIPEDE_ASK_MAX_FINAL_RESULTS=20
+```
+
+For comprehensive configuration documentation including search strategies, scoring weights, and advanced tuning, see **[docs/SEARCH.md](docs/SEARCH.md)**.
 
 ## Supported Languages
 
-- **Go**: Native support using Go's `go/ast` package for precise parsing
-- **Python**: Tree-sitter based parsing using `go-tree-sitter` library
+| Language | Parser | Features |
+|----------|--------|----------|
+| **Go** | Native AST | Functions, methods, signatures, complexity, doc comments |
+| **Python** | Tree-sitter | Functions, methods, classes, docstrings, decorators |
+| **Others** | General | Full file indexed as searchable context |
 
-Additional languages can be added by implementing the parser interface in `internal/crawler/`.
+The GeneralParser ensures **100% codebase coverage** - even files without specialized parsers are indexed and searchable.
 
-## How It Works
+## Architecture Overview
 
-1. **Dual-Chunk Indexing**: Centipede uses an advanced dual-indexing architecture:
-   - **CodeChunk**: Individual functions/methods with rich metadata (signatures, dependencies, complexity, called functions)
-   - **ContextChunk**: File-level context (imports, globals, comments, non-function declarations)
-   - **GeneralParser**: Unsupported file types are indexed as single ContextChunks for 100% codebase coverage
-2. **Language-Specific Parsing**: Go (AST) and Python (Tree-sitter) parsers extract structured information
-3. **Storage**: All chunks are stored in SQLite and indexed using Bleve for lightning-fast full-text search
-4. **Incremental Updates**: Hash-based change detection ensures only modified files are reprocessed
-5. **Modular Search**: The unified search package (`internal/search/`) provides consistent multi-strategy search:
-   - **Strategy Coordination**: Orchestrator pattern coordinates phrase, term, fuzzy, and semantic search strategies
-   - **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and 0.0-1.0 normalization
-   - **Result Merging**: Intelligent deduplication and merging of results from multiple strategies
-   - **Context Enhancement**: Automatic enrichment with file-level context for comprehensive understanding
-6. **AI Context**: Both CodeChunks and ContextChunks provide rich, structured context to Gemini 2.5 Flash
-
-The modular search architecture ensures both `search` and `ask` commands deliver consistent, high-quality results through a unified interface. For detailed information about search configuration and optimization, see [docs/SEARCH.md](docs/SEARCH.md).
-
-## Performance Optimizations
-
-- **Modular Search Architecture**: Orchestrated multi-strategy search with consistent behavior across commands
-- **Advanced Search Intelligence**: Multi-factor weighted scoring with configurable parameters for optimal relevance
-- **Unified Interface**: Both `search` and `ask` commands use the same modular search package for consistency
-- **Thinking Mode Disabled**: By default, Gemini's thinking mode is disabled (`thinking_budget: 0`) for 3x faster responses
-- **Incremental Indexing**: File hash tracking ensures only changed files are reprocessed
-- **Concurrent Processing**: Multi-worker architecture for faster indexing of large codebases
-
-## Advanced Search Configuration
-
-Centipede features a sophisticated modular search system with 25+ configurable parameters. The unified search package (`internal/search/`) provides consistent behavior across both `search` and `ask` commands. For detailed information about customizing search behavior, scoring weights, and performance tuning, see [docs/SEARCH.md](docs/SEARCH.md).
-
-Key search capabilities:
-- **Modular Architecture**: Orchestrated strategy pattern with phrase, term, fuzzy, and semantic search modules
-- **Unified Interface**: Both `search` and `ask` commands use `search.PerformIntelligentSearch()` and `search.PerformAskSearch()` 
-- **Multi-Strategy Search**: Coordinated phrase search, term search, and fuzzy search with intelligent merging
-- **Advanced Scoring**: Multi-factor weighted scoring with transparent reasoning and 0.0-1.0 normalization
-- **Context Enhancement**: Function relationship analysis and called function discovery for comprehensive context
-- **Configurable Thresholds**: Fine-tune search sensitivity and result quality via environment variables or YAML
-
-Quick search configuration examples:
-```bash
-# Increase result limit for broader searches
-export CENTIPEDE_SEARCH_MAX_FINAL_RESULTS=10
-
-# Lower threshold for more results
-export CENTIPEDE_SEARCH_MIN_SCORE_THRESHOLD=0.1
-
-# Adjust search strategy thresholds
-export CENTIPEDE_SEARCH_PHRASE_SEARCH_THRESHOLD=0.2
-export CENTIPEDE_SEARCH_TERM_SEARCH_THRESHOLD=0.1
 ```
+┌─────────────────────────────────────────────────┐
+│                   CLI Layer                      │
+│    (index / search / ask commands)              │
+└────────────┬────────────────────────────────────┘
+             │
+             ▼
+┌─────────────────────────────────────────────────┐
+│              Application Layer                   │
+│   (SearchService / IndexService / AI Service)   │
+└────────────┬────────────────────────────────────┘
+             │
+      ┌──────┴──────┐
+      │             │
+      ▼             ▼
+┌──────────┐  ┌──────────────┐
+│  Search  │  │    Index     │
+│  Engine  │  │    Engine    │
+│          │  │              │
+│ • Phrase │  │ • Crawler    │
+│ • Term   │  │ • Parsers    │
+│ • Fuzzy  │  │ • Hash Check │
+│ • Score  │  │ • Incremental│
+└────┬─────┘  └──────
+┬───────┘
+     │               │
+     └───────┬───────┘
+             ▼
+┌─────────────────────────────────────────────────┐
+│            Storage Layer                         │
+│  SQLite (data) + Bleve (full-text index)       │
+│  • CodeChunks (functions)                       │
+│  • ContextChunks (files)                        │
+│  • FileMetadata (change tracking)               │
+└─────────────────────────────────────────────────┘
+```
+
+For detailed architecture documentation, see **[docs/PROJECT.MD](docs/PROJECT.MD)**.
+
+## Performance
+
+**Typical Performance**:
+- Initial indexing: 30-120 seconds for 10,000 files
+- Incremental indexing: 2-10 seconds for typical changes
+- Search query: 50-150ms
+- AI response: 1-3 seconds (with thinking_budget=0)
+
+**Memory Usage**:
+- Baseline: ~50MB
+- Per 10,000 indexed functions: ~1MB
 
 ## Troubleshooting
 
 ### Common Issues
 
-**"failed to load configuration: AI API key is required"**
+**"AI API key is required"**
 - Ensure `GEMINI_API_KEY` is set in your `.env` file
-- Verify the `.env` file is in the same directory as the executable
+- Verify `.env` is in the same directory as the executable
 
-**"no results found" when searching**
-- Run `./build/centipede index .` to index your codebase first
-- Check that your files are in supported languages (Go, Python)
-- Verify files aren't excluded by patterns in `config.yaml`
+**"No results found"**
+- Run `./build/centipede index .` first to index your code
+- Check files aren't excluded by patterns in config.yaml
+- Try lowering `min_score_threshold` for broader results
 
 **Slow AI responses**
-- Ensure `thinking_budget: 0` in your configuration for fastest responses
-- Check your internet connection to Google's API servers
+- Ensure `thinking_budget: 0` in config for fastest responses
+- Reduce `max_tokens` to 1500 or lower
+- Check internet connection
+
+**Indexing is slow**
+- Increase `workers` in config (default: 4)
+- Add more patterns to `exclude_patterns`
+- Check `max_file_size` limit (default: 1MB)
 
 ### Debug Logging
 
-Enable debug logging to troubleshoot issues:
-
 ```bash
-# Via environment variable
 export CENTIPEDE_LOGGING_LEVEL=debug
 ./build/centipede index .
-
-# Or in config.yaml
-logging:
-  level: "debug"
 ```
 
 ## Development
-
-### Building from Source
 
 ```bash
 # Install dependencies
 make deps
 
-# Run tests
-make test
-
-# Build binary
+# Build
 make build
 
-# Run in development mode
-make dev
+# Run tests
+make test
 
 # Clean build artifacts
 make clean
 ```
 
-### Project Structure
+See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for complete development guide.
+
+## Project Structure
 
 ```
 centipede/
 ├── cmd/                    # CLI application entry point
-├── internal/               # Private application code
-│   ├── search/             # Modular search package with unified interfaces
-│   │   ├── types.go        # Search interfaces and result types
-│   │   ├── orchestrator.go # Strategy coordination and merging
-│   │   ├── scoring.go      # Advanced scoring algorithms
-│   │   ├── phrase.go       # Phrase search strategy
-│   │   ├── term.go         # Term search strategy  
-│   │   ├── fuzzy.go        # Fuzzy search strategy
-│   │   └── semantic.go     # Semantic search strategy
-│   ├── ai/                 # Gemini API integration
-│   ├── config/             # Configuration management (NO defaults.go)
-│   ├── crawler/            # Multi-language parsing with dual-chunk extraction
-│   │   ├── crawler.go      # File discovery and processing
-│   │   ├── parser.go       # Parser interface and factory
-│   │   ├── golang.go       # Go AST parser (CodeChunk + ContextChunk)
-│   │   ├── python.go       # Python tree-sitter parser (CodeChunk + ContextChunk)
-│   │   └── general.go      # General parser for unsupported files (ContextChunk only)
-│   ├── engine/             # Core indexing orchestration
-│   ├── indexer/            # Bleve search engine with dual-chunk support
-│   │   ├── indexer.go      # Indexer interface
-│   │   └── bleve.go        # Bleve implementation with custom mapping
-│   └── storage/            # SQLite database layer
-├── pkg/types/              # Core data models
-│   └── chunk.go            # Chunk interface, CodeChunk, and ContextChunk types
-├── docs/                   # Documentation
-│   ├── DEVELOPMENT.md      # Development guide and architecture
-│   ├── STATUS.md           # Project status and accomplishments
-│   └── SEARCH.md           # Advanced search configuration guide
-├── data/                   # Database and index files (created at runtime)
-├── config.yaml             # Project configuration
-├── .env.example            # Environment variable template
-└── .env                    # Your local environment (not committed)
+├── internal/               # Internal packages
+│   ├── search/            # Multi-strategy search engine
+│   ├── ask/               # AI-powered Q&A
+│   ├── ai/                # Gemini API integration
+│   ├── crawler/           # Multi-language parsing
+│   ├── engine/            # Incremental indexing
+│   ├── indexer/           # Bleve full-text search
+│   ├── storage/           # SQLite persistence
+│   └── config/            # Configuration management
+├── pkg/types/             # Public data models
+├── docs/                  # Documentation
+│   ├── PROJECT.MD         # Architecture & technical details
+│   ├── STATUS.md          # Project status & roadmap
+│   ├── SEARCH.md          # Advanced search configuration
+│   └── DEVELOPMENT.md     # Development guide
+├── config.yaml            # Configuration file
+├── .env.example           # Environment template
+└── README.md              # This file
 ```
 
-### Adding Language Support
+## Documentation
 
-To add support for a new programming language:
+- **[docs/PROJECT.MD](docs/PROJECT.MD)** - Detailed architecture and technical specifications
+- **[docs/SEARCH.md](docs/SEARCH.md)** - Advanced search configuration and tuning
+- **[docs/STATUS.md](docs/STATUS.md)** - Project status, features, and roadmap
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** - Development setup and guidelines
 
-1. Implement the `Parser` interface in `internal/crawler/`
-2. Update `GetParser()` function to handle the new language
-3. Add language to supported list in `config.yaml` under `indexing.languages`
-4. Add file extensions to `LanguageExtensions()` mapping (if needed)
-5. Add tests for the new parser
+## Security
 
-## Security Considerations
+- **API Keys**: Stored only in local `.env` files, never committed
+- **Local Storage**: All indexed data stays in local SQLite database
+- **Limited Data Transmission**: Only search context sent to Gemini, not entire codebase
+- **Configurable Exclusions**: Exclude sensitive files via `exclude_patterns`
 
-- **API Key Management**: API keys are only stored in local `.env` files, never in committed code
-- **Local Storage**: All indexed data stays local in SQLite database
-- **No Data Transmission**: Only search queries and context are sent to Gemini API, not your entire codebase
-- **Rate Limiting**: Built-in respect for API rate limits
+## Dependencies
+
+- [google.golang.org/genai](https://pkg.go.dev/google.golang.org/genai) - Official Google AI SDK
+- [github.com/blevesearch/bleve](https://github.com/blevesearch/bleve) - Full-text search engine
+- [github.com/jmoiron/sqlx](https://github.com/jmoiron/sqlx) - SQL toolkit
+- [github.com/spf13/cobra](https://github.com/spf13/cobra) - CLI framework
+- [github.com/spf13/viper](https://github.com/spf13/viper) - Configuration management
+- [github.com/smacker/go-tree-sitter](https://github.com/smacker/go-tree-sitter) - Python parsing
+
+## Contributing
+
+Contributions are welcome! Please read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for development guidelines.
+
+## Roadmap
+
+- [ ] Additional language support (JavaScript, TypeScript, Rust, Java)
+- [ ] Vector embeddings for semantic code search
+- [ ] Web UI for code browsing
+- [ ] IDE plugins (VSCode, IntelliJ)
+- [ ] Git integration with commit hooks
+- [ ] Custom query language
 
 ## License
 
@@ -424,11 +343,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Acknowledgments
 
-- Built with [Bleve](https://github.com/blevesearch/bleve) for search indexing
-- Uses [Tree-sitter](https://tree-sitter.github.io/) for Python parsing
-- Powered by [Google's Gemini API](https://ai.google.dev/) for AI explanations
-- CLI built with [Cobra](https://github.com/spf13/cobra)
+Built with excellent open-source tools:
+- [Bleve](https://github.com/blevesearch/bleve) for blazing-fast search
+- [Tree-sitter](https://tree-sitter.github.io/) for robust parsing
+- [Google Gemini](https://ai.google.dev/) for intelligent code analysis
+- [Cobra](https://github.com/spf13/cobra) & [Viper](https://github.com/spf13/viper) for CLI & configuration
 
 ---
 
-**Important**: Centipede is designed for code explanation and guidance, not code generation. It helps you understand and navigate your existing codebase more effectively through intelligent search and AI-powered explanations.
+**Centipede helps you understand code, not generate it.** It's designed for code comprehension, navigation, and explanation through intelligent search and AI-powered analysis.

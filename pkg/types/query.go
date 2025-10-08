@@ -22,11 +22,11 @@ type QueryResponse struct {
 }
 
 type SearchResult struct {
-	Chunks    []CodeChunk            `json:"chunks"`
-	TotalHits int                    `json:"total_hits"`
-	QueryTime time.Duration          `json:"query_time"`
-	MaxScore  float64                `json:"max_score"`
-	Facets    map[string]interface{} `json:"facets,omitempty"`
+	Chunks    []CodeChunk    `json:"chunks"`
+	TotalHits int            `json:"total_hits"`
+	QueryTime time.Duration  `json:"query_time"`
+	MaxScore  float64        `json:"max_score"`
+	Facets    map[string]any `json:"facets,omitempty"`
 }
 
 type IndexingResult struct {
