@@ -5,7 +5,7 @@ import (
 )
 
 var (
-	Yellow    = lipgloss.Color("#FFDD44")
+	Yellow    = lipgloss.Color("#f5e298")
 	Purple    = lipgloss.Color("#9966CC")
 	Grey      = lipgloss.Color("#808080")
 	DarkGrey  = lipgloss.Color("#2D2D2D")
@@ -23,7 +23,7 @@ var (
 
 	BorderStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(Yellow).
+			BorderForeground(DarkGrey).
 			Padding(1)
 
 	InputStyle = lipgloss.NewStyle().
@@ -67,5 +67,5 @@ func GetCentipedeTitle() string {
 ██      ██      ████  ██    ██    ██ ██   ██ ██      ██   ██ ██      
 ██      █████   ██ ██ ██    ██    ██ ██████  █████   ██   ██ █████   
 ██      ██      ██  ████    ██    ██ ██      ██      ██   ██ ██      
- ██████ ███████ ██   ███    ██    ██ ██      ███████ ██████  ███████`
+██████ ███████ ██   ███    ██    ██ ██      ███████ ██████  ███████`
 }
