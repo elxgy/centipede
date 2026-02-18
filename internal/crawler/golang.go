@@ -1,9 +1,11 @@
 package crawler
 
 import (
+	"bytes"
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"go/printer"
 	"go/token"
 	"os"
 	"strings"
@@ -61,18 +63,21 @@ func (p *GoParser) Parse(filePath string) ([]types.Chunk, error) {
 			}
 
 			functionsCalled := extractFunctionCalls(fn)
+			signature := extractSignature(fn, fset)
+			displayFuncName := getDisplayFuncName(fn)
 
-			id := fmt.Sprintf("%s:%s@%d", filePath, fn.Name.Name, startLine)
+			id := fmt.Sprintf("%s:%s@%d", filePath, displayFuncName, startLine)
 			codeChunk := &types.CodeChunk{
 				ID:              id,
 				FilePath:        filePath,
-				FuncName:        fn.Name.Name,
+				FuncName:        displayFuncName,
 				StartLine:       startLine,
 				EndLine:         endLine,
 				Content:         chunkContent,
 				FunctionsCalled: functionsCalled,
 				Language:        "go",
 				Package:         file.Name.Name,
+				Signature:       signature,
 				DocString:       doc,
 				IndexedAt:       time.Now(),
 			}
@@ -145,4 +150,42 @@ func extractFunctionCalls(fn *ast.FuncDecl) []string {
 	})
 
 	return calls
+}
+
+func getDisplayFuncName(fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return fn.Name.Name
+	}
+	recv := fn.Recv.List[0]
+	typeName := getTypeName(recv.Type)
+	if typeName == "" {
+		return fn.Name.Name
+	}
+	return typeName + "." + fn.Name.Name
+}
+
+func getTypeName(expr ast.Expr) string {
+	switch t := expr.(type) {
+	case *ast.Ident:
+		return t.Name
+	case *ast.StarExpr:
+		return getTypeName(t.X)
+	case *ast.SelectorExpr:
+		if ident, ok := t.X.(*ast.Ident); ok {
+			return ident.Name + "." + t.Sel.Name
+		}
+	}
+	return ""
+}
+
+func extractSignature(fn *ast.FuncDecl, fset *token.FileSet) string {
+	decl := &ast.FuncDecl{
+		Recv: fn.Recv,
+		Name: fn.Name,
+		Type: fn.Type,
+		Body: nil,
+	}
+	var buf bytes.Buffer
+	printer.Fprint(&buf, fset, decl)
+	return strings.TrimSpace(buf.String())
 }

@@ -57,6 +57,23 @@ func (f *ResultFormatter) FormatSearchResults(results []*search.SearchResult) st
 		}
 
 		f.formatSingleResult(&output, result)
+
+		if f.format == FormatMarkdown && len(result.CalledChunks) > 0 {
+			output.WriteString("\n**Called functions:**\n\n")
+			for _, called := range result.CalledChunks {
+				if cc, ok := called.(*types.CodeChunk); ok {
+					output.WriteString("**")
+					output.WriteString(cc.FuncName)
+					output.WriteString("** in ")
+					output.WriteString(cc.FilePath)
+					output.WriteString(":\n```")
+					output.WriteString(cc.Language)
+					output.WriteString("\n")
+					output.WriteString(cc.Content)
+					output.WriteString("\n```\n\n")
+				}
+			}
+		}
 		output.WriteString("\n")
 	}
 

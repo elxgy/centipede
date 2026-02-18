@@ -28,7 +28,12 @@ var searchCmd = &cobra.Command{
 		}
 
 		if len(results) == 0 {
-			fmt.Println("No results found.")
+			empty, err := app.IndexService().IsIndexEmpty()
+			if err == nil && empty {
+				fmt.Println("No results found. The index appears empty. Run 'centipede index .' to index your project first.")
+			} else {
+				fmt.Println("No results found.")
+			}
 			return nil
 		}
 

@@ -8,7 +8,7 @@ import (
 
 var (
 	spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	spinnerStyle  = lipgloss.NewStyle().Foreground(Yellow)
+	spinnerStyle  = lipgloss.NewStyle().Foreground(Accent)
 )
 
 func GetSpinnerFrame() string {

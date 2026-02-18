@@ -2,6 +2,7 @@ package commands
 
 import (
 	"strings"
+	"unicode"
 )
 
 type Command struct {
@@ -15,9 +16,6 @@ const (
 	CmdAsk    = "ask"
 	CmdIndex  = "index"
 	CmdHelp   = "help"
-	CmdStatus = "status"
-	CmdQuit   = "quit"
-	CmdQ      = "q"
 )
 
 func Parse(input string) *Command {
@@ -26,14 +24,13 @@ func Parse(input string) *Command {
 		return nil
 	}
 
-	parts := strings.Fields(input)
+	parts := parseArgs(input)
 	if len(parts) == 0 {
 		return nil
 	}
 
 	cmdType := strings.ToLower(parts[0])
 	args := []string{}
-
 	if len(parts) > 1 {
 		args = parts[1:]
 	}
@@ -45,42 +42,53 @@ func Parse(input string) *Command {
 	}
 }
 
+func parseArgs(s string) []string {
+	var args []string
+	var current strings.Builder
+	inQuote := false
+	quoteChar := rune(0)
+
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\'':
+			if !inQuote {
+				inQuote = true
+				quoteChar = r
+			} else if r == quoteChar {
+				inQuote = false
+				if current.Len() > 0 {
+					args = append(args, current.String())
+					current.Reset()
+				}
+			} else {
+				current.WriteRune(r)
+			}
+		case inQuote:
+			current.WriteRune(r)
+		case unicode.IsSpace(r):
+			if current.Len() > 0 {
+				args = append(args, current.String())
+				current.Reset()
+			}
+		default:
+			current.WriteRune(r)
+		}
+	}
+
+	if current.Len() > 0 {
+		args = append(args, current.String())
+	}
+
+	return args
+}
+
 var validCommands = map[string]bool{
 	CmdSearch: true,
 	CmdAsk:    true,
 	CmdIndex:  true,
 	CmdHelp:   true,
-	CmdStatus: true,
-	CmdQuit:   true,
-	CmdQ:      true,
 }
 
 func IsValid(cmdType string) bool {
 	return validCommands[cmdType]
-}
-
-var allCommandSuggestions = []string{
-	"search <query>",
-	"ask <question>",
-	"index",
-	"help",
-	"status",
-	"quit",
-}
-
-func GetSuggestions(partial string) []string {
-	if partial == "" {
-		return allCommandSuggestions
-	}
-
-	partial = strings.ToLower(partial)
-	suggestions := make([]string, 0, len(allCommandSuggestions))
-
-	for _, cmd := range allCommandSuggestions {
-		if strings.HasPrefix(strings.ToLower(cmd), partial) {
-			suggestions = append(suggestions, cmd)
-		}
-	}
-
-	return suggestions
 }

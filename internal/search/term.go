@@ -23,7 +23,7 @@ func PerformTermSearch(idx indexer.Indexer, store storage.Storage, queryLower st
 			continue
 		}
 
-		chunks, err := store.GetChunksByIDs(ids)
+		chunks, err := store.GetChunksByIDsPreservingOrder(ids)
 		if err != nil {
 			continue
 		}

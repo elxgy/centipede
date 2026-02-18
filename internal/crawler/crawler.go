@@ -71,14 +71,39 @@ func (c *Crawler) shouldExclude(path string, d os.DirEntry) bool {
 }
 
 func SupportedLanguages() []string {
-	return []string{"go", "python"}
+	return []string{"go", "python", "general"}
 }
 
 func LanguageExtensions() map[string]string {
 	return map[string]string{
-		".go": "go",
-		".py": "python",
+		".go":  "go",
+		".py":  "python",
+		".js":  "javascript",
+		".jsx": "javascript",
+		".ts":  "typescript",
+		".tsx": "typescript",
+		".rs":  "rust",
+		".java": "java",
+		".c":   "c",
+		".cpp": "cpp",
+		".h":   "c",
+		".hpp": "cpp",
+		".rb":  "ruby",
+		".php": "php",
+		".sh":  "bash",
+		".md":  "markdown",
+		".sql": "sql",
 	}
+}
+
+var generalExtensions = map[string]bool{
+	".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".rs": true,
+	".java": true, ".c": true, ".cpp": true, ".h": true, ".hpp": true,
+	".rb": true, ".php": true, ".sh": true, ".bash": true, ".zsh": true,
+	".md": true, ".sql": true, ".json": true, ".yaml": true, ".yml": true,
+	".toml": true, ".xml": true, ".html": true, ".css": true, ".scss": true,
+	".vue": true, ".svelte": true, ".kt": true, ".kts": true, ".scala": true,
+	".swift": true, ".m": true, ".mm": true, ".lua": true, ".r": true,
 }
 
 func GetLanguageFromExtension(ext string) (string, bool) {
@@ -86,12 +111,14 @@ func GetLanguageFromExtension(ext string) (string, bool) {
 	return lang, ok
 }
 
+func IsGeneralExtension(ext string) bool {
+	return generalExtensions[ext]
+}
+
 func (c *Crawler) isSupported(path string) bool {
 	ext := filepath.Ext(path)
-	lang, ok := GetLanguageFromExtension(ext)
-	if !ok {
-		return false
+	if lang, ok := GetLanguageFromExtension(ext); ok && c.supportedLangs[lang] {
+		return true
 	}
-
-	return c.supportedLangs[lang]
+	return c.supportedLangs["general"] && IsGeneralExtension(ext)
 }

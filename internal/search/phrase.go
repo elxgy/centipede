@@ -14,7 +14,7 @@ func PerformPhraseSearch(idx indexer.Indexer, store storage.Storage, query, quer
 		return results, err
 	}
 
-	chunks, err := store.GetChunksByIDs(ids)
+	chunks, err := store.GetChunksByIDsPreservingOrder(ids)
 	if err != nil {
 		return results, err
 	}

@@ -200,10 +200,13 @@ func validate(config *Config) error {
 		return fmt.Errorf("at least one language must be specified")
 	}
 
-	supportedLangs := map[string]bool{"go": true, "python": true}
+	supportedLangs := make(map[string]bool)
+	for _, lang := range []string{"go", "python", "general"} {
+		supportedLangs[lang] = true
+	}
 	for _, lang := range config.Indexing.Languages {
 		if !supportedLangs[lang] {
-			return fmt.Errorf("unsupported language: %s", lang)
+			return fmt.Errorf("unsupported language: %s (supported: go, python, general)", lang)
 		}
 	}
 

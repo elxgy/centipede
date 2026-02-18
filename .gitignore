@@ -72,4 +72,4 @@ venv/
 build/
 dist/
 out/
-docs/PROJECT.MD
+.cursor/

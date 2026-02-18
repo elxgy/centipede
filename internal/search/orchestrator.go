@@ -1,22 +1,22 @@
 package search
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/elxgy/centipede/internal/config"
 	"github.com/elxgy/centipede/internal/indexer"
 	"github.com/elxgy/centipede/internal/storage"
+	"github.com/elxgy/centipede/pkg/types"
 )
 
-func enrichResults(results map[string]*SearchResult, store storage.Storage) error {
-	// convert map to slice for shared enrichment logic
+func enrichResults(results map[string]*SearchResult, store storage.Storage, opts EnrichmentOptions) error {
 	var resultSlice []*SearchResult
 	for _, result := range results {
 		resultSlice = append(resultSlice, result)
 	}
-
-	return EnrichSearchResults(resultSlice, store)
+	return EnrichSearchResults(resultSlice, store, opts)
 }
 
 func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query string, searchCfg config.SearchConfig, scoringCfg config.ScoringConfig) ([]*SearchResult, error) {
@@ -44,17 +44,16 @@ func PerformIntelligentSearch(idx indexer.Indexer, store storage.Storage, query 
 		}
 	}
 
-	if err := enrichResults(allResults, store); err != nil {
+	opts := EnrichmentOptions{
+		IncludeCalledFunctions: searchCfg.IncludeCalledFunctions,
+		MaxCalledFunctions:     searchCfg.MaxCalledFunctions,
+		MaxTotalContextChunks:  searchCfg.MaxTotalContextChunks,
+	}
+	if err := enrichResults(allResults, store, opts); err != nil {
 		return nil, err
 	}
 
-	var results []*SearchResult
-	for _, result := range allResults {
-		if result.Score >= searchCfg.MinScoreThreshold {
-			results = append(results, result)
-		}
-	}
-
+	results := mapToSortedSlice(allResults, searchCfg.MinScoreThreshold)
 	NormalizeScores(results)
 	SortByScore(results)
 
@@ -90,17 +89,16 @@ func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, 
 		}
 	}
 
-	if err := enrichResults(allResults, store); err != nil {
+	opts := EnrichmentOptions{
+		IncludeCalledFunctions: askCfg.IncludeCalledFunctions,
+		MaxCalledFunctions:     askCfg.MaxCalledFunctions,
+		MaxTotalContextChunks:  askCfg.MaxTotalContextChunks,
+	}
+	if err := enrichResults(allResults, store, opts); err != nil {
 		return nil, err
 	}
 
-	var results []*SearchResult
-	for _, result := range allResults {
-		if result.Score >= askCfg.MinScoreThreshold {
-			results = append(results, result)
-		}
-	}
-
+	results := mapToSortedSlice(allResults, askCfg.MinScoreThreshold)
 	NormalizeScores(results)
 	SortByScore(results)
 
@@ -109,6 +107,21 @@ func PerformAskSearch(idx indexer.Indexer, store storage.Storage, query string, 
 	}
 
 	return results, nil
+}
+
+func mapToSortedSlice(allResults map[string]*SearchResult, threshold float64) []*SearchResult {
+	var ids []string
+	for id := range allResults {
+		if allResults[id].Score >= threshold {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	results := make([]*SearchResult, 0, len(ids))
+	for _, id := range ids {
+		results = append(results, allResults[id])
+	}
+	return results
 }
 
 func MergeResults(target map[string]*SearchResult, source map[string]*SearchResult) {
@@ -159,6 +172,20 @@ func NormalizeScores(results []*SearchResult) {
 
 func SortByScore(results []*SearchResult) {
 	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
+		if results[i].Score != results[j].Score {
+			return results[i].Score > results[j].Score
+		}
+		return getChunkSortKey(results[i]) < getChunkSortKey(results[j])
 	})
+}
+
+func getChunkSortKey(r *SearchResult) string {
+	path := r.Chunk.GetFilePath()
+	switch c := r.Chunk.(type) {
+	case *types.CodeChunk:
+		return fmt.Sprintf("%s:%s:%d", path, c.FuncName, c.StartLine)
+	case *types.ContextChunk:
+		return fmt.Sprintf("%s:ctx:%s", path, c.ID)
+	}
+	return path
 }

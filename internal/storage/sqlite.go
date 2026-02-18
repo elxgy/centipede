@@ -209,6 +209,39 @@ func (s *SQLiteStore) GetChunksByIDs(ids []string) ([]types.Chunk, error) {
 	return result, nil
 }
 
+func (s *SQLiteStore) GetChunksByIDsPreservingOrder(ids []string) ([]types.Chunk, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	chunks, err := s.GetChunksByIDs(ids)
+	if err != nil {
+		return nil, err
+	}
+
+	chunkMap := make(map[string]types.Chunk)
+	for _, chunk := range chunks {
+		var id string
+		switch c := chunk.(type) {
+		case *types.CodeChunk:
+			id = c.ID
+		case *types.ContextChunk:
+			id = c.ID
+		default:
+			continue
+		}
+		chunkMap[id] = chunk
+	}
+
+	result := make([]types.Chunk, 0, len(ids))
+	for _, id := range ids {
+		if chunk, ok := chunkMap[id]; ok {
+			result = append(result, chunk)
+		}
+	}
+	return result, nil
+}
+
 func (s *SQLiteStore) GetContextChunksForFilePaths(paths []string) (map[string]*types.ContextChunk, error) {
 	if len(paths) == 0 {
 		return nil, nil
@@ -324,6 +357,32 @@ func (s *SQLiteStore) DeleteFileData(filePath string) error {
 	}
 
 	return tx.Commit()
+}
+
+func (s *SQLiteStore) GetIndexingStats() (*IndexingStats, error) {
+	var fileCount int64
+	err := s.db.Get(&fileCount, "SELECT COUNT(*) FROM file_metadata")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get file count: %w", err)
+	}
+
+	var codeChunkCount int64
+	err = s.db.Get(&codeChunkCount, "SELECT COUNT(*) FROM code_chunks")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get code chunk count: %w", err)
+	}
+
+	var contextChunkCount int64
+	err = s.db.Get(&contextChunkCount, "SELECT COUNT(*) FROM context_chunks")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get context chunk count: %w", err)
+	}
+
+	return &IndexingStats{
+		FileCount:         fileCount,
+		CodeChunkCount:    codeChunkCount,
+		ContextChunkCount: contextChunkCount,
+	}, nil
 }
 
 func (s *SQLiteStore) Close() error {

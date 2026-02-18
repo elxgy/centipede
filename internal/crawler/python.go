@@ -31,11 +31,16 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 	var chunks []types.Chunk
 
 	imports := extractPythonImports(tree.RootNode(), content)
+	moduleDocstring := extractPythonModuleDocstring(tree.RootNode(), content)
+	contextContent := extractPythonModuleContext(tree.RootNode(), content)
+	if moduleDocstring != "" {
+		contextContent = moduleDocstring + "\n\n" + contextContent
+	}
 	contextChunk := &types.ContextChunk{
 		ID:        uuid.New().String(),
 		FilePath:  filePath,
 		Language:  "python",
-		Content:   string(content),
+		Content:   contextContent,
 		Imports:   imports,
 		IndexedAt: time.Now(),
 	}
@@ -79,17 +84,24 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 			funcContent := funcNode.Content(content)
 
 			functionsCalled := extractPythonFunctionCalls(funcNode, content)
+			docString := extractPythonDocstring(funcNode, content)
+			className := getEnclosingClassName(funcNode, tree.RootNode(), content)
+			displayFuncName := funcName
+			if className != "" {
+				displayFuncName = className + "." + funcName
+			}
 
-			id := fmt.Sprintf("%s:%s@%d", filePath, funcName, startLine)
+			id := fmt.Sprintf("%s:%s@%d", filePath, displayFuncName, startLine)
 			codeChunk := &types.CodeChunk{
 				ID:              id,
 				FilePath:        filePath,
-				FuncName:        funcName,
+				FuncName:        displayFuncName,
 				StartLine:       startLine,
 				EndLine:         endLine,
 				Content:         funcContent,
 				FunctionsCalled: functionsCalled,
 				Language:        "python",
+				DocString:       docString,
 				IndexedAt:       time.Now(),
 			}
 			chunks = append(chunks, codeChunk)
@@ -97,6 +109,78 @@ func (p *PythonParser) Parse(filePath string) ([]types.Chunk, error) {
 	}
 
 	return chunks, nil
+}
+
+func extractPythonModuleDocstring(root *sitter.Node, content []byte) string {
+	for i := 0; i < int(root.ChildCount()); i++ {
+		child := root.Child(i)
+		if child.Type() == "expression_statement" {
+			for j := 0; j < int(child.ChildCount()); j++ {
+				expr := child.Child(j)
+				if expr.Type() == "string" || expr.Type() == "concatenated_string" {
+					return expr.Content(content)
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func extractPythonModuleContext(root *sitter.Node, content []byte) string {
+	firstFuncLine := findFirstFunctionLine(root)
+	lines := splitLines(content)
+
+	endLine := len(lines)
+	if firstFuncLine >= 0 && firstFuncLine < endLine {
+		endLine = firstFuncLine
+	}
+	if endLine > 80 {
+		endLine = 80
+	}
+
+	var result []string
+	for i := 0; i < endLine; i++ {
+		result = append(result, lines[i])
+	}
+	return joinLines(result)
+}
+
+func findFirstFunctionLine(root *sitter.Node) int {
+	for i := 0; i < int(root.ChildCount()); i++ {
+		child := root.Child(i)
+		if child.Type() == "function_definition" {
+			return int(child.StartPoint().Row)
+		}
+	}
+	return -1
+}
+
+func splitLines(content []byte) []string {
+	var lines []string
+	var current []byte
+	for _, b := range content {
+		if b == '\n' {
+			lines = append(lines, string(current))
+			current = nil
+		} else {
+			current = append(current, b)
+		}
+	}
+	if len(current) > 0 {
+		lines = append(lines, string(current))
+	}
+	return lines
+}
+
+func joinLines(lines []string) string {
+	result := ""
+	for i, l := range lines {
+		if i > 0 {
+			result += "\n"
+		}
+		result += l
+	}
+	return result
 }
 
 func extractPythonImports(root *sitter.Node, content []byte) []string {
@@ -243,4 +327,62 @@ func extractPythonFunctionCalls(funcNode *sitter.Node, content []byte) []string 
 	}
 
 	return calls
+}
+
+func extractPythonDocstring(funcNode *sitter.Node, content []byte) string {
+	for i := 0; i < int(funcNode.ChildCount()); i++ {
+		child := funcNode.Child(i)
+		if child.Type() == "block" {
+			for j := 0; j < int(child.ChildCount()); j++ {
+				stmt := child.Child(j)
+				if stmt.Type() == "expression_statement" {
+					for k := 0; k < int(stmt.ChildCount()); k++ {
+						expr := stmt.Child(k)
+						if expr.Type() == "string" || expr.Type() == "concatenated_string" {
+							return expr.Content(content)
+						}
+					}
+				}
+			}
+			break
+		}
+	}
+	return ""
+}
+
+func getEnclosingClassName(funcNode, root *sitter.Node, content []byte) string {
+	var foundClass string
+	var walk func(n *sitter.Node) bool
+	walk = func(n *sitter.Node) bool {
+		if n == nil {
+			return true
+		}
+		if n.Type() == "class_definition" {
+			for i := 0; i < int(n.ChildCount()); i++ {
+				child := n.Child(i)
+				if child.Type() == "identifier" {
+					foundClass = child.Content(content)
+					break
+				}
+			}
+		}
+		if nodesEqual(n, funcNode) {
+			return false
+		}
+		for i := 0; i < int(n.ChildCount()); i++ {
+			if !walk(n.Child(i)) {
+				return false
+			}
+		}
+		return true
+	}
+	walk(root)
+	return foundClass
+}
+
+func nodesEqual(a, b *sitter.Node) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.StartByte() == b.StartByte() && a.EndByte() == b.EndByte()
 }

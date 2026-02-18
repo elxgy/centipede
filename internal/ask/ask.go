@@ -33,7 +33,7 @@ func FindRelevantContext(idx indexer.Indexer, store storage.Storage, question st
 		}
 	}
 
-	return enrichResults(searchResults, store)
+	return enrichResults(searchResults, store, askCfg)
 }
 
 func BuildPrompt(question string, results []*search.SearchResult) string {
@@ -82,7 +82,12 @@ func isArchitecturalQuestion(question string) bool {
 	return false
 }
 
-func enrichResults(results []*search.SearchResult, store storage.Storage) ([]*search.SearchResult, error) {
-	err := search.EnrichSearchResults(results, store)
+func enrichResults(results []*search.SearchResult, store storage.Storage, askCfg config.AskConfig) ([]*search.SearchResult, error) {
+	opts := search.EnrichmentOptions{
+		IncludeCalledFunctions: askCfg.IncludeCalledFunctions,
+		MaxCalledFunctions:     askCfg.MaxCalledFunctions,
+		MaxTotalContextChunks:  askCfg.MaxTotalContextChunks,
+	}
+	err := search.EnrichSearchResults(results, store, opts)
 	return results, err
 }

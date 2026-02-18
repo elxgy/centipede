@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/elxgy/centipede/internal/ai"
 	"github.com/elxgy/centipede/internal/ask"
@@ -20,6 +21,7 @@ type SearchService interface {
 type IndexService interface {
 	IndexDirectory(path string) error
 	GetStatus() (string, error)
+	IsIndexEmpty() (bool, error)
 }
 
 type Application struct {
@@ -79,6 +81,14 @@ func (s *searchServiceImpl) Ask(question string) (string, error) {
 		return "", err
 	}
 
+	if len(results) == 0 {
+		return "No relevant code found in the codebase for your question.\n\n" +
+			"Suggestions:\n" +
+			"  - Run `centipede index .` to index your project (if not done yet)\n" +
+			"  - Try rephrasing your question with different keywords\n" +
+			"  - Use `centipede search <query>` to see what code is indexed", nil
+	}
+
 	prompt := ask.BuildPrompt(question, results)
 
 	ctx := context.Background()
@@ -100,5 +110,19 @@ func (i *indexServiceImpl) IndexDirectory(path string) error {
 }
 
 func (i *indexServiceImpl) GetStatus() (string, error) {
-	return "Services initialized and ready", nil
+	stats, err := i.app.store.GetIndexingStats()
+	if err != nil {
+		return "", err
+	}
+	totalChunks := stats.CodeChunkCount + stats.ContextChunkCount
+	return fmt.Sprintf("Indexed files: %d | Code chunks: %d | Context chunks: %d | Total: %d",
+		stats.FileCount, stats.CodeChunkCount, stats.ContextChunkCount, totalChunks), nil
+}
+
+func (i *indexServiceImpl) IsIndexEmpty() (bool, error) {
+	stats, err := i.app.store.GetIndexingStats()
+	if err != nil {
+		return true, err
+	}
+	return stats.CodeChunkCount == 0 && stats.ContextChunkCount == 0, nil
 }

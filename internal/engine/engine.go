@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/elxgy/centipede/internal/config"
 	"github.com/elxgy/centipede/internal/crawler"
@@ -66,6 +67,12 @@ func (e *IndexerEngine) Run(rootPath string) error {
 		currentModTime := info.ModTime()
 		file.Close()
 
+		if e.Cfg.Indexing.MaxFileSize > 0 && info.Size() > e.Cfg.Indexing.MaxFileSize {
+			logrus.Debugf("Skipping oversized file: %s (%d bytes)", filePath, info.Size())
+			skippedFiles++
+			continue
+		}
+
 		oldMeta, err := e.Store.GetFileMetadata(filePath)
 		if err != nil {
 			logrus.Warnf("Failed to get metadata for %s: %v", filePath, err)
@@ -109,10 +116,16 @@ func (e *IndexerEngine) Run(rootPath string) error {
 			}
 		}
 
+		language := ""
+		if lang, ok := crawler.GetLanguageFromExtension(filepath.Ext(filePath)); ok {
+			language = lang
+		}
+
 		newMeta := &types.FileMetadata{
 			Path:         filePath,
 			Hash:         currentHash,
 			LastModified: currentModTime,
+			Language:     language,
 			Size:         info.Size(),
 		}
 		if err := e.Store.UpdateFileMetadata(newMeta); err != nil {

@@ -11,14 +11,31 @@ import (
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/elxgy/centipede/internal/crawler"
+	"github.com/mattn/go-runewidth"
 )
 
 var syntaxStyle = chromastyles.Get("doom-one")
+
+func truncateLine(s string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return s
+	}
+	if runewidth.StringWidth(s) <= maxWidth {
+		return s
+	}
+	return runewidth.Truncate(s, maxWidth, "")
+}
 
 func HighlightCodeWithWidth(code, language string, width int) string {
 	if code == "" {
 		return ""
 	}
+
+	lines := strings.Split(code, "\n")
+	for i, line := range lines {
+		lines[i] = truncateLine(line, width)
+	}
+	code = strings.Join(lines, "\n")
 
 	lexer := lexers.Get(language)
 	if lexer == nil {
@@ -47,7 +64,7 @@ func HighlightCodeWithWidth(code, language string, width int) string {
 	}
 
 	highlighted := buf.String()
-	lines := strings.Split(highlighted, "\n")
+	lines = strings.Split(highlighted, "\n")
 	var result strings.Builder
 
 	for i, line := range lines {
@@ -69,10 +86,6 @@ func HighlightCodeWithWidth(code, language string, width int) string {
 	}
 
 	return result.String()
-}
-
-func HighlightCode(code, language string) string {
-	return HighlightCodeWithWidth(code, language, 80)
 }
 
 func GetLanguageFromPath(filePath string) string {
@@ -112,10 +125,6 @@ func FormatCodeWithLineNumbersAndWidth(code, language string, width int) string 
 	}
 
 	return CodeStyle.Width(width).Render(formatted.String())
-}
-
-func FormatCodeWithLineNumbers(code, language string) string {
-	return FormatCodeWithLineNumbersAndWidth(code, language, 80)
 }
 
 func WrapText(text string, width int) string {

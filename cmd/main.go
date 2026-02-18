@@ -8,6 +8,8 @@ import (
 	"github.com/joho/godotenv"
 )
 
+var version string
+
 func main() {
 	loadEnvFromExecutableDir()
 

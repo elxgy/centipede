@@ -5,42 +5,119 @@ import (
 )
 
 var (
-	Yellow    = lipgloss.Color("#f5e298")
+	Accent    = lipgloss.Color("#7C3AED")
 	Purple    = lipgloss.Color("#9966CC")
-	Grey      = lipgloss.Color("#808080")
-	DarkGrey  = lipgloss.Color("#2D2D2D")
-	LightGrey = lipgloss.Color("#E0E0E0")
-	Green     = lipgloss.Color("#00AA00")
-	Red       = lipgloss.Color("#DD4444")
+	Yellow    = lipgloss.Color("#EAB308")
+	Grey      = lipgloss.Color("#64748B")
+	DarkGrey  = lipgloss.Color("#1E293B")
+	LightGrey = lipgloss.Color("#E2E8F0")
+	Green     = lipgloss.Color("#10B981")
+	Red       = lipgloss.Color("#EF4444")
+	Subtle    = lipgloss.Color("#94A3B8")
 )
 
+func HeaderStyle(width int) lipgloss.Style {
+	w := width
+	if w < 1 {
+		w = 1
+	}
+	return lipgloss.NewStyle().
+		Foreground(Accent).
+		Bold(true).
+		Width(w).
+		Align(lipgloss.Center)
+}
+
+func SearchListPanelStyle(focused bool) lipgloss.Style {
+	if focused {
+		return ResultsPanelStyleFocused
+	}
+	return ResultsPanelStyleUnfocused
+}
+
+func SearchDetailPanelStyle(focused bool) lipgloss.Style {
+	if focused {
+		return ResultsPanelStyleFocused
+	}
+	return ResultsPanelStyleUnfocused
+}
+
+func ResultsContainerStyle(width, height int) lipgloss.Style {
+	w := width
+	h := height
+	if w < 1 {
+		w = 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	return lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(Subtle).
+		Padding(1).
+		MaxWidth(w).
+		MaxHeight(h)
+}
+
+func InputStyleForCommand(cmd string, focused bool) lipgloss.Style {
+	if !focused {
+		return InputStyleUnfocused
+	}
+	switch cmd {
+	case "ask":
+		return InputStyleAsk
+	case "help":
+		return InputStyleHelp
+	case "index":
+		return InputStyleIndex
+	default:
+		return InputStyleSearch
+	}
+}
+
 var (
-	HeaderStyle = lipgloss.NewStyle().
-			Foreground(Purple).
-			Bold(true).
-			Width(80).
-			Align(lipgloss.Center)
+	InputStyleFocused = lipgloss.NewStyle().
+				Border(lipgloss.RoundedBorder()).
+				BorderForeground(Accent).
+				Padding(0, 1)
 
-	BorderStyle = lipgloss.NewStyle().
+	InputStyleUnfocused = lipgloss.NewStyle().
+				Border(lipgloss.RoundedBorder()).
+				BorderForeground(Subtle).
+				Padding(0, 1)
+
+	InputStyleSearch = lipgloss.NewStyle().
+				Border(lipgloss.RoundedBorder()).
+				BorderForeground(Accent).
+				Padding(0, 1)
+
+	InputStyleAsk = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(DarkGrey).
-			Padding(1)
+			BorderForeground(Purple).
+			Padding(0, 1)
 
-	InputStyle = lipgloss.NewStyle().
+	InputStyleHelp = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(Green).
+			Padding(0, 1)
+
+	InputStyleIndex = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(Yellow).
 			Padding(0, 1)
 
-	ResultsPanelStyle = lipgloss.NewStyle().
-				Padding(1)
+	ResultsPanelStyleFocused = lipgloss.NewStyle().
+					Border(lipgloss.RoundedBorder()).
+					BorderForeground(Accent).
+					Padding(1)
 
-	StatusStyle = lipgloss.NewStyle().
-			Background(DarkGrey).
-			Foreground(LightGrey).
-			Padding(0, 1)
+	ResultsPanelStyleUnfocused = lipgloss.NewStyle().
+					Border(lipgloss.RoundedBorder()).
+					BorderForeground(Subtle).
+					Padding(1)
 
 	PromptStyle = lipgloss.NewStyle().
-			Foreground(Yellow).
+			Foreground(Accent).
 			Bold(true)
 
 	ErrorStyle = lipgloss.NewStyle().
@@ -60,12 +137,3 @@ var (
 			Foreground(Grey).
 			Italic(true)
 )
-
-func GetCentipedeTitle() string {
-	return `
- ██████ ███████ ███   ██ ████████ ██ ██████  ███████ ██████  ███████ 
-██      ██      ████  ██    ██    ██ ██   ██ ██      ██   ██ ██      
-██      █████   ██ ██ ██    ██    ██ ██████  █████   ██   ██ █████   
-██      ██      ██  ████    ██    ██ ██      ██      ██   ██ ██      
-██████ ███████ ██   ███    ██    ██ ██      ███████ ██████  ███████`
-}

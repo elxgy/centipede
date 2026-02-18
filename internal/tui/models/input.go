@@ -3,29 +3,24 @@ package models
 import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/elxgy/centipede/internal/tui/commands"
 )
 
 type InputModel struct {
-	input           textinput.Model
-	history         []string
-	historyIndex    int
-	suggestions     []string
-	showSuggestions bool
+	input        textinput.Model
+	history      []string
+	historyIndex int
 }
 
 func NewInputModel() *InputModel {
 	ti := textinput.New()
+	ti.Prompt = ""
 	ti.Placeholder = "Type a command (search, ask, help, quit)..."
-	ti.Focus()
 	ti.Width = 50
 
 	return &InputModel{
-		input:           ti,
-		history:         make([]string, 0, 10),
-		historyIndex:    -1,
-		suggestions:     make([]string, 0, 6),
-		showSuggestions: false,
+		input:        ti,
+		history:      make([]string, 0, 10),
+		historyIndex: -1,
 	}
 }
 
@@ -55,10 +50,6 @@ func (m *InputModel) Update(msg tea.Msg) (*InputModel, tea.Cmd) {
 			}
 			return m, nil
 		case "tab":
-			suggestions := commands.GetSuggestions(m.input.Value())
-			if len(suggestions) > 0 {
-				m.input.SetValue(suggestions[0])
-			}
 			return m, nil
 		case "enter":
 			break
@@ -70,11 +61,6 @@ func (m *InputModel) Update(msg tea.Msg) (*InputModel, tea.Cmd) {
 	}
 
 	m.input, cmd = m.input.Update(msg)
-
-	current := m.input.Value()
-	m.suggestions = commands.GetSuggestions(current)
-	m.showSuggestions = len(m.suggestions) > 0 && current != ""
-
 	return m, cmd
 }
 
@@ -90,20 +76,16 @@ func (m *InputModel) SetWidth(width int) {
 	m.input.Width = width
 }
 
+func (m *InputModel) SetPlaceholder(s string) {
+	m.input.Placeholder = s
+}
+
 func (m *InputModel) Focus() tea.Cmd {
 	return m.input.Focus()
 }
 
 func (m *InputModel) Blur() {
 	m.input.Blur()
-}
-
-func (m *InputModel) GetSuggestions() []string {
-	return m.suggestions
-}
-
-func (m *InputModel) ShowSuggestions() bool {
-	return m.showSuggestions
 }
 
 func (m *InputModel) Clear() {

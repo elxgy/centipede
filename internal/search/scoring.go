@@ -11,20 +11,25 @@ const highCoverageThreshold = 0.8
 const goodCoverageThreshold = 0.5
 
 type ScoreResult struct {
-	TotalScore        float64
-	FunctionNameMatch bool
-	ExactPhraseMatch  bool
-	ExactWordMatches  int
-	PartialMatches    int
-	TermFrequency     int
-	QueryCoverage     float64
-	Components        map[string]float64
+	TotalScore           float64
+	FunctionNameMatch    bool
+	FunctionNamePrefix   bool
+	DocStringMatch       bool
+	ExactPhraseMatch     bool
+	ExactWordMatches     int
+	PartialMatches       int
+	TermFrequency        int
+	QueryCoverage        float64
+	Components           map[string]float64
 }
 
 func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, queryTerms []string, cfg ScoringConfig, isPhraseMatch bool, termMinLength int) ScoreResult {
 	chunkContent := strings.ToLower(chunk.Content)
 	chunkFuncName := strings.ToLower(chunk.FuncName)
-	chunkFullText := chunkContent + " " + chunkFuncName
+	chunkDocString := strings.ToLower(chunk.DocString)
+	chunkSignature := strings.ToLower(chunk.Signature)
+	chunkPackage := strings.ToLower(chunk.Package)
+	chunkFullText := chunkContent + " " + chunkFuncName + " " + chunkDocString + " " + chunkSignature + " " + chunkPackage
 
 	result := ScoreResult{
 		Components: make(map[string]float64),
@@ -37,6 +42,20 @@ func CalculateScore(chunk *types.CodeChunk, originalQuery, queryLower string, qu
 		functionScore := cfg.GetFunctionNameBoost()
 		result.Components["function_name"] = functionScore
 		result.TotalScore += functionScore
+	}
+	if len(queryTerms) == 1 && strings.HasPrefix(chunkFuncName, queryLower) {
+		result.FunctionNamePrefix = true
+		prefixBoost := cfg.GetFunctionNameBoost() * 0.5
+		result.Components["function_name_prefix"] = prefixBoost
+		result.TotalScore += prefixBoost
+	}
+
+	if (chunkDocString != "" && (strings.Contains(chunkDocString, queryLower) || containsAnyTerm(chunkDocString, queryTerms, termMinLength))) ||
+		(chunkSignature != "" && (strings.Contains(chunkSignature, queryLower) || containsAnyTerm(chunkSignature, queryTerms, termMinLength))) {
+		result.DocStringMatch = true
+		docStringBoost := cfg.GetFunctionNameBoost() * 0.4
+		result.Components["docstring_signature"] = docStringBoost
+		result.TotalScore += docStringBoost
 	}
 
 	if isPhraseMatch && originalQuery != "" && strings.Contains(chunkFullText, queryLower) {
@@ -115,6 +134,12 @@ func BuildReasonString(chunk *types.CodeChunk, queryLower string, queryTerms []s
 
 	if scoreResult.FunctionNameMatch {
 		reasons = append(reasons, "function name match")
+	}
+	if scoreResult.FunctionNamePrefix {
+		reasons = append(reasons, "function name prefix")
+	}
+	if scoreResult.DocStringMatch {
+		reasons = append(reasons, "docstring/signature match")
 	}
 
 	if scoreResult.ExactPhraseMatch {

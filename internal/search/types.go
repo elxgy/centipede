@@ -10,6 +10,13 @@ type SearchResult struct {
 	Score           float64
 	Reason          string
 	AttachedContext types.Chunk
+	CalledChunks    []types.Chunk
+}
+
+type EnrichmentOptions struct {
+	IncludeCalledFunctions bool
+	MaxCalledFunctions     int
+	MaxTotalContextChunks  int
 }
 
 type ScoringConfig interface {

@@ -6,6 +6,7 @@ import (
 	"github.com/elxgy/centipede/internal/config"
 	"github.com/elxgy/centipede/internal/indexer"
 	"github.com/elxgy/centipede/internal/storage"
+	"github.com/elxgy/centipede/pkg/types"
 	"github.com/sirupsen/logrus"
 )
 
@@ -64,7 +65,7 @@ func (s StringSet) ToSlice() []string {
 	return result
 }
 
-func EnrichSearchResults(results []*SearchResult, store storage.Storage) error {
+func EnrichSearchResults(results []*SearchResult, store storage.Storage, opts EnrichmentOptions) error {
 	filePaths := NewStringSet()
 	for _, res := range results {
 		if res.Chunk.GetType() == "function" {
@@ -81,11 +82,53 @@ func EnrichSearchResults(results []*SearchResult, store storage.Storage) error {
 		return err
 	}
 
+	seenChunkIDs := NewStringSet()
+	totalContextChunks := 0
+
 	for _, res := range results {
 		if res.Chunk.GetType() == "function" {
 			filePath := res.Chunk.GetFilePath()
 			if contextChunk, exists := contextMap[filePath]; exists {
 				res.AttachedContext = contextChunk
+			}
+
+			if opts.IncludeCalledFunctions && opts.MaxCalledFunctions > 0 && opts.MaxTotalContextChunks > 0 {
+				codeChunk, ok := res.Chunk.(*types.CodeChunk)
+				if !ok {
+					continue
+				}
+				if len(codeChunk.FunctionsCalled) == 0 {
+					continue
+				}
+
+				namesToFetch := codeChunk.FunctionsCalled
+				if len(namesToFetch) > opts.MaxCalledFunctions {
+					namesToFetch = namesToFetch[:opts.MaxCalledFunctions]
+				}
+
+				calledChunks, err := store.GetChunksByFunctionNames(namesToFetch)
+				if err != nil {
+					continue
+				}
+
+				for _, c := range calledChunks {
+					if totalContextChunks >= opts.MaxTotalContextChunks {
+						break
+					}
+					var id string
+					switch ch := c.(type) {
+					case *types.CodeChunk:
+						id = ch.ID
+					default:
+						continue
+					}
+					if seenChunkIDs.Contains(id) {
+						continue
+					}
+					seenChunkIDs.Add(id)
+					res.CalledChunks = append(res.CalledChunks, c)
+					totalContextChunks++
+				}
 			}
 		}
 	}

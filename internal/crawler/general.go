@@ -2,6 +2,7 @@ package crawler
 
 import (
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/elxgy/centipede/pkg/types"
@@ -16,9 +17,16 @@ func (p *GeneralParser) Parse(filePath string) ([]types.Chunk, error) {
 		return nil, err
 	}
 
+	ext := filepath.Ext(filePath)
+	language := ""
+	if lang, ok := GetLanguageFromExtension(ext); ok {
+		language = lang
+	}
+
 	chunk := &types.ContextChunk{
 		ID:           uuid.New().String(),
 		FilePath:     filePath,
+		Language:     language,
 		Content:      string(content),
 		LastModified: time.Now(),
 		IndexedAt:    time.Now(),

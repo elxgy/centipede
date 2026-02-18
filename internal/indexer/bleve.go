@@ -43,6 +43,18 @@ func buildMapping(cfg *config.Config) mapping.IndexMapping {
 	langFieldMapping.Analyzer = cfg.Indexing.Mapping.LangFieldAnalyzer
 	chunkMapping.AddFieldMappingsAt("Language", langFieldMapping)
 
+	docStringFieldMapping := bleve.NewTextFieldMapping()
+	docStringFieldMapping.Analyzer = cfg.Indexing.Mapping.ContentFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt("DocString", docStringFieldMapping)
+
+	signatureFieldMapping := bleve.NewTextFieldMapping()
+	signatureFieldMapping.Analyzer = cfg.Indexing.Mapping.ContentFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt("Signature", signatureFieldMapping)
+
+	packageFieldMapping := bleve.NewTextFieldMapping()
+	packageFieldMapping.Analyzer = cfg.Indexing.Mapping.ContentFieldAnalyzer
+	chunkMapping.AddFieldMappingsAt("Package", packageFieldMapping)
+
 	typeFieldMapping := bleve.NewTextFieldMapping()
 	typeFieldMapping.Analyzer = "keyword"
 	chunkMapping.AddFieldMappingsAt("Type", typeFieldMapping)
@@ -92,9 +104,7 @@ func (b *BleveIndexer) IndexChunks(chunks []types.Chunk) error {
 }
 
 func (b *BleveIndexer) SearchWithLimit(query string, limit int, minScore float64) ([]string, error) {
-	queryStringQuery := bleve.NewQueryStringQuery(query)
-
-	searchRequest := bleve.NewSearchRequest(queryStringQuery)
+	searchRequest := bleve.NewSearchRequest(bleve.NewQueryStringQuery(query))
 	searchRequest.Size = limit
 	searchRequest.IncludeLocations = b.config.Search.IncludeLocations
 
