@@ -52,7 +52,15 @@ The TUI uses a mode-based command bar. Tab cycles between modes:
 | Help | Enter to open help overlay |
 | Index | Enter to re-index project |
 
-**TUI shortcuts**: F6 next pane; Ctrl+J focus results; Ctrl+L focus details; Ctrl+K focus command; Ctrl+C quit; Ctrl+H help overlay; Ctrl+R re-index.
+|Shortcut | Action | 
+|------|--------|
+|F6 | next pane | 
+|Ctrl+J | focus results |
+|Ctrl+L | focus details |
+|Ctrl+K | focus command |
+|Ctrl+C | quit |
+|Ctrl+H | help overlay |
+|Ctrl+R | re-index |
 
 ## Commands
 
